@@ -1,35 +1,21 @@
-# Architecture Notes
+# Architecture
 
-## Current state
+## Application
 
-No upstream application code has been imported. The SwiftUI fallback is a UI and state scaffold. The [feasibility investigation](feasibility-2026-12-18.md) records the source verification results and limits. The actual Voxtrona Gradle configuration remains unavailable.
+The SwiftUI entry point owns a SwiftData container and a single main-actor `Player`. Views observe playback state and query the persistent models. The app target includes the original local prototype only as a preserved reference under `Prototypes/SwiftUIScaffold`. Its old XcodeGen specification is archived there.
 
-## Areas to inspect
+## Services
 
-| Area | Questions |
-|---|---|
-| Shared core | Which Kotlin modules are platform-independent? |
-| UI | Is Compose Multiplatform used, and is an iOS target supported by the current project configuration? |
-| Playback | Which playback engine and media APIs are used? |
-| Audio processing | Are effects implemented in shared code, native code, or vendor SDKs? |
-| Spatial audio | Which features depend on Android-specific APIs or hardware? |
-| Storage | How are playlists, artwork, and metadata stored? |
-| Licensing | Which dependencies permit iOS use and redistribution? |
+- `LibraryFiles` copies selected files while their external access is active, hashes the copy to detect duplicates, reads AVFoundation metadata and stores a local file reference.
+- `AudioEngine` owns two player nodes, deck mixers, equalizer, reverb and time-pitch processing. Compatible adjacent files can be scheduled on one node. Crossfade uses two decks when formats match. Spatial rendering uses an environment node.
+- `Player` coordinates queue state, seeking, sleep, playback restoration, listening time, remote commands and audio-session notifications. Playback time comes from the audio node. Listening time uses elapsed wall time while playing and discards long timer stalls.
+- `Backup` exports versioned JSON and reconnects playlist entries through content hashes on restore. Audio files are not included.
+- `WidgetSnapshot` publishes current metadata and a thumbnail to an app group. Widget links open the app to execute playback actions. App Shortcuts expose playback actions through App Intents.
 
-## Candidate iOS strategies
+## Persistence
 
-### Native SwiftUI
+SwiftData stores songs, playlist IDs and listening sessions. Imported audio is stored under Application Support/Music. UserDefaults stores sound and appearance preferences and the last queue and position. Widget snapshots use an app-group defaults suite.
 
-Use SwiftUI for the iOS interface and native Apple media/audio frameworks for platform integration. This offers direct access to iOS capabilities but may require rewriting UI and platform-specific logic.
+## Boundaries
 
-### Compose Multiplatform
-
-Reuse shared UI only if the upstream project and its dependency versions support an iOS target. Native audio and system integrations may still require Swift/Objective-C interop.
-
-### Hybrid
-
-Keep suitable shared business logic in Kotlin while implementing the iOS interface and system integrations natively. Choose this only after measuring the actual reuse available.
-
-## Decision rule
-
-Do not choose a strategy based on framework branding alone. First inspect the actual Gradle modules, source sets, dependency graph, licence, and current upstream build configuration.
+The app has no server dependency. File decoding and metadata availability depend on the installed Apple frameworks. Protected music and external streaming services are outside the local-file importer. See the coverage report for hardware and unverified behavior.

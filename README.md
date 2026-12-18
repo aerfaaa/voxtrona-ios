@@ -1,46 +1,33 @@
-# Voxtrona iOS
+# Auralis for iOS
 
-A community-led investigation into the feasibility of bringing Voxtrona Music to iOS.
+An independent, local-file music player in Swift and SwiftUI. The repository retains its original name. The app uses original generated icons and does not include Voxtrona source, artwork or branding.
 
-> **Status: Source unavailable for verification.** This repository is not affiliated with or endorsed by the Voxtrona developers. No upstream source code is included.
+## Build
 
-## Goals
+Use a Mac with Xcode 16 or later and an installed iOS SDK. The deployment target is iOS 17. Apple Translation and headphone head tracking require newer OS versions and compatible devices.
 
-- Inspect the upstream project's source code, architecture, and licence.
-- Identify components that can legally and technically be reused.
-- Design an iOS application target and replace Android-only integrations where needed.
-- Evaluate audio playback, lossless formats, spatial audio, and device capabilities on iOS.
-- Document what works, what needs replacement, and what is blocked by proprietary SDKs or licensing.
+1. Open `VoxtronaIOS.xcodeproj` in Xcode.
+2. Select the shared `VoxtronaIOS` scheme and an installed iPhone simulator.
+3. Build and run. Import music through the Files picker in Listen or Library.
+4. For an iPhone, select your development team for the app and widget targets, use unique bundle IDs and an app group registered to that team, and enable Developer Mode on the phone. Update the group identifier in `Player.swift`, `AuralisWidget.swift` and the generator if you change it.
+5. Enable App Groups and Head Pose for the app as supported by your provisioning profile. If Head Pose is unavailable, remove its entitlement from `ios/Auralis.entitlements` and keep head tracking off. Spatial positioning can still be tested without head tracking.
 
-## Important
+The project is checked in. To regenerate after adding or removing Swift files, run `python3 Tools/generate_project.py` from the repository root. The generator also writes original icons, plists and entitlement files. Keep custom signing settings outside the generator or reapply them afterward.
 
-Do not copy, redistribute, or modify upstream code or assets until its repository, licence, and contribution terms have been verified. A public repository is not automatically open-source. Preserve all required copyright and licence notices.
+## Tests
 
-This project may need to become a clean-room reimplementation if upstream code is unavailable or incompatible with the intended distribution.
+In Xcode use Product → Test, or list available destinations and select an installed simulator.
 
-## Repository layout
-
-```text
-docs/       Research, architecture notes, and porting roadmap
-android/    Android-specific investigation and compatibility notes
-shared/     Candidate cross-platform/shared code (only after licence review)
-ios/        iOS app target and platform-specific implementation
+```sh
+xcodebuild -list -project VoxtronaIOS.xcodeproj
+xcodebuild -showdestinations -project VoxtronaIOS.xcodeproj -scheme VoxtronaIOS
+xcodebuild -project VoxtronaIOS.xcodeproj -scheme VoxtronaIOS -destination 'platform=iOS Simulator,name=iPhone 16' test
 ```
 
-The existing SwiftUI fallback lives in `ios/Sources` and is described in [the MVP status](docs/mvp-status.md).
+Replace the example destination with one listed by Xcode. Test audio routing, background playback, interruption recovery, crossfade, signing, widgets and head tracking on a physical iPhone.
 
-## Development principles
+## Status
 
-1. Verify facts against upstream source and official platform documentation.
-2. Keep platform-specific code isolated behind clear interfaces.
-3. Do not claim support for audio formats or spatial features until tested on real devices.
-4. Track proprietary dependencies, entitlements, and licensing constraints explicitly.
-5. Keep credentials, signing certificates, and private keys out of Git.
+The Windows development host has no Xcode, Apple SDK or simulator. Swift syntax was checked with a parser and the project files were structurally checked. The app and tests have **not** been compiled or run with Apple tools. See [feature coverage](docs/feature-coverage.md) for implementation limits and [architecture](docs/architecture.md) for the design.
 
-## Building
-
-The fallback has an XcodeGen application specification. Generate and build it on macOS with Xcode and XcodeGen. It remains unverified by an Apple build and currently has no audio playback.
-
-## Project status
-
-See the [feasibility investigation](docs/feasibility-2026-12-18.md), [porting roadmap](docs/ios-porting-roadmap.md) and [architecture notes](docs/architecture.md).
+Audio is copied into the app's Application Support directory on import. Backups contain metadata, playlists, favourites, settings and listening history. Import the audio files on the destination device before restoring to reconnect playlists by file hash.

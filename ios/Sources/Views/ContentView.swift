@@ -1,0 +1,283 @@
+import SwiftUI
+import SwiftData
+import UniformTypeIdentifiers
+
+struct ContentView: View {
+    @EnvironmentObject var player: Player
+    @Environment(\.modelContext) private var context
+    @State private var importing = false
+    @State private var expanded = false
+    @State private var message: String?
+    @AppStorage("tabs") private var tabs = "Listen,Library,Search,Sound,Settings"
+    private var visibleTabs: [String] {
+        let names = tabs.split(separator: ",").map(String.init).filter { TabNames.icons[$0] != nil }
+        return names.contains("Settings") ? names : names + ["Settings"]
+    }
+    var body: some View {
+        TabView {
+            ForEach(visibleTabs, id: \.self) { name in
+                NavigationStack {
+                    switch name {
+                    case "Listen": ListenView(importing: $importing)
+                    case "Library": LibraryView(importing: $importing)
+                    case "Search": SearchView()
+                    case "Sound": SoundView()
+                    default: SettingsView()
+                    }
+                }.tabItem { Label(name, systemImage: TabNames.icons[name] ?? "circle") }
+            }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if let song = player.current {
+                HStack {
+                    Button { expanded = true } label: {
+                        HStack {
+                            Artwork(data: song.artwork).frame(width: 42, height: 42)
+                            VStack(alignment: .leading) {
+                                Text(song.title).font(.subheadline.bold()).lineLimit(1)
+                                Text(song.artist).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                            }
+                            Spacer()
+                        }.contentShape(Rectangle())
+                    }.buttonStyle(.plain)
+                    Button { player.toggle() } label: { Image(systemName: player.playing ? "pause.fill" : "play.fill") }
+                        .accessibilityLabel(player.playing ? "Pause" : "Play")
+                    Button { player.next() } label: { Image(systemName: "forward.end.fill") }.accessibilityLabel("Next")
+                }
+                .padding(12).background(.regularMaterial)
+            }
+        }
+        .sheet(isPresented: $expanded) { NowPlayingView() }
+        .fileImporter(isPresented: $importing, allowedContentTypes: [.audio], allowsMultipleSelection: true) { result in
+            Task { @MainActor in
+                do {
+                    let urls = try result.get()
+                    var imported = 0
+                    var failures: [String] = []
+                    for url in urls {
+                        do { if try await LibraryFiles.importFile(url, into: context) { imported += 1 } }
+                        catch { failures.append(url.lastPathComponent) }
+                    }
+                    message = "Imported \(imported) of \(urls.count). Duplicate files were skipped." +
+                        (failures.isEmpty ? "" : " Failed: " + failures.joined(separator: ", "))
+                } catch { message = error.localizedDescription }
+            }
+        }
+        .alert("Library", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
+            Button("OK", role: .cancel) { message = nil }
+        } message: { Text(message ?? "") }
+        .alert("Playback", isPresented: Binding(get: { player.error != nil }, set: { if !$0 { player.error = nil } })) {
+            Button("OK", role: .cancel) { player.error = nil }
+        } message: { Text(player.error ?? "") }
+    }
+}
+
+enum TabNames {
+    static let icons = ["Listen": "waveform", "Library": "square.stack", "Search": "magnifyingglass",
+                        "Sound": "slider.horizontal.3", "Settings": "gearshape"]
+    static let all = ["Listen", "Library", "Search", "Sound", "Settings"]
+}
+
+struct Artwork: View {
+    let data: Data?
+    var body: some View {
+        GeometryReader { geo in
+            Group {
+                if let data, let image = UIImage(data: data) {
+                    Image(uiImage: image).resizable().scaledToFill()
+                } else {
+                    ZStack {
+                        LinearGradient(colors: [.indigo, .teal], startPoint: .topLeading, endPoint: .bottomTrailing)
+                        Image(systemName: "music.note").font(.system(size: min(geo.size.width, geo.size.height) * 0.32))
+                            .foregroundStyle(.white.opacity(0.85))
+                    }
+                }
+            }
+            .frame(width: geo.size.width, height: geo.size.height).clipped()
+        }.clipShape(RoundedRectangle(cornerRadius: 10))
+    }
+}
+
+struct SongRow: View {
+    @EnvironmentObject var player: Player
+    let song: Song
+    let songs: [Song]
+    var body: some View {
+        Button { player.start(song, from: songs) } label: {
+            HStack {
+                Artwork(data: song.artwork).frame(width: 48, height: 48)
+                VStack(alignment: .leading) {
+                    Text(song.title).font(.body.weight(.medium)).foregroundStyle(player.current?.id == song.id ? Color.accentColor : .primary)
+                    Text(song.artist).font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                if song.favourite { Image(systemName: "heart.fill").foregroundStyle(.secondary) }
+            }
+        }.buttonStyle(.plain)
+        .contextMenu {
+            Button("Play next") { player.enqueue(song, next: true) }
+            Button("Add to queue") { player.enqueue(song, next: false) }
+            Button(song.favourite ? "Remove favourite" : "Favourite") { song.favourite.toggle() }
+        }
+    }
+}
+
+struct ListenView: View {
+    @Query(sort: \Listen.date, order: .reverse) private var history: [Listen]
+    @Query private var songs: [Song]
+    @Binding var importing: Bool
+    private var recent: [Song] {
+        var seen = Set<UUID>()
+        return history.compactMap { entry in
+            guard seen.insert(entry.songID).inserted else { return nil }
+            return songs.first { $0.id == entry.songID }
+        }
+    }
+    var body: some View {
+        List {
+            if songs.isEmpty {
+                ContentUnavailableView("Your music starts here", systemImage: "music.note.house",
+                                       description: Text("Import audio from Files to build your library."))
+                Button("Import music") { importing = true }
+            } else {
+                Section("Recently played") {
+                    if recent.isEmpty { Text("Play a track to see it here.").foregroundStyle(.secondary) }
+                    ForEach(recent) { SongRow(song: $0, songs: recent) }
+                }
+                Section("Your music") {
+                    ForEach(songs.prefix(10)) { SongRow(song: $0, songs: songs) }
+                }
+            }
+        }
+        .navigationTitle("Listen now")
+        .toolbar { Button { importing = true } label: { Image(systemName: "square.and.arrow.down") }.accessibilityLabel("Import music") }
+    }
+}
+
+struct LibraryView: View {
+    @EnvironmentObject var player: Player
+    @Environment(\.modelContext) private var context
+    @Query private var songs: [Song]
+    @Query(sort: \Playlist.name) private var playlists: [Playlist]
+    @Binding var importing: Bool
+    @State private var sort = "Title"
+    @State private var ascending = true
+    @State private var collection = "Songs"
+    @State private var selected = Set<UUID>()
+    @State private var selecting = false
+    @State private var playlistName = ""
+    @State private var creating = false
+    @State private var choosingList = false
+    private var ordered: [Song] {
+        let filtered = songs.filter { collection != "Favourites" || $0.favourite }
+        return filtered.sorted {
+            func key(_ s: Song) -> String {
+                switch sort { case "Artist": return s.artist; case "Album": return s.album
+                case "Genre": return s.genre; case "Folder": return s.folder; default: return s.title }
+            }
+            let comparison = key($0).localizedStandardCompare(key($1))
+            if comparison == .orderedSame { return $0.title < $1.title }
+            return ascending ? comparison == .orderedAscending : comparison == .orderedDescending
+        }
+    }
+    var body: some View {
+        List {
+            Section {
+                Picker("Collection", selection: $collection) {
+                    Text("Songs").tag("Songs"); Text("Favourites").tag("Favourites")
+                }.pickerStyle(.segmented)
+            }
+            if collection == "Songs" {
+                Section("Browse") {
+                    ForEach(["Albums", "Artists", "Genres", "Folders"], id: \.self) { kind in
+                        NavigationLink(kind) { GroupBrowser(kind: kind, songs: songs) }
+                    }
+                    NavigationLink("Playlists") { PlaylistsView() }
+                    NavigationLink("Recently played") { HistoryView() }
+                    NavigationLink("Most played") { MostPlayedView() }
+                    NavigationLink("Imported files") { List(songs) { SongRow(song: $0, songs: songs) }.navigationTitle("Imported files") }
+                }
+            }
+            Section(collection) {
+                if ordered.isEmpty { Text("No tracks in this collection.").foregroundStyle(.secondary) }
+                ForEach(ordered) { song in
+                    HStack {
+                        if selecting {
+                            Button { if selected.contains(song.id) { selected.remove(song.id) } else { selected.insert(song.id) } } label: {
+                                Image(systemName: selected.contains(song.id) ? "checkmark.circle.fill" : "circle")
+                            }.buttonStyle(.borderless)
+                        }
+                        SongRow(song: song, songs: ordered)
+                    }
+                    .swipeActions {
+                        Button("Delete", role: .destructive) { remove(song) }
+                    }
+                }
+            }
+            Section {
+                Menu("Sort by \(sort)") {
+                    ForEach(["Title", "Artist", "Album", "Genre", "Folder"], id: \.self) { value in Button(value) { sort = value } }
+                    Button(ascending ? "Descending" : "Ascending") { ascending.toggle() }
+                }
+                if selecting {
+                    Button("Favourite selected") {
+                        for song in ordered where selected.contains(song.id) { song.favourite = true }
+                        selected.removeAll()
+                    }
+                    Button("Add selected to playlist") { choosingList = true }.disabled(selected.isEmpty)
+                }
+            }
+        }
+        .navigationTitle("Library")
+        .toolbar {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                Button(selecting ? "Done" : "Select") { selecting.toggle(); selected.removeAll() }
+                Button { importing = true } label: { Image(systemName: "plus") }.accessibilityLabel("Import")
+            }
+        }
+        .confirmationDialog("Add to playlist", isPresented: $choosingList) {
+            ForEach(playlists) { list in
+                Button(list.name) {
+                    for song in ordered where selected.contains(song.id) && !list.songIDs.contains(song.id) { list.songIDs.append(song.id) }
+                    selected.removeAll()
+                }
+            }
+        }
+    }
+    private func remove(_ song: Song) {
+        player.willDelete(song)
+        do { try LibraryFiles.delete(song, context: context) } catch { player.error = error.localizedDescription }
+    }
+}
+
+struct GroupBrowser: View {
+    let kind: String
+    let songs: [Song]
+    func key(_ song: Song) -> String {
+        switch kind { case "Albums": return song.album; case "Artists": return song.artist
+        case "Genres": return song.genre; default: return song.folder }
+    }
+    var body: some View {
+        List(Array(Set(songs.map(key))).sorted(), id: \.self) { name in
+            NavigationLink(name) {
+                let group = songs.filter { key($0) == name }
+                List(group) { SongRow(song: $0, songs: group) }.navigationTitle(name)
+            }
+        }.navigationTitle(kind)
+    }
+}
+
+struct SearchView: View {
+    @Query private var songs: [Song]
+    @State private var query = ""
+    private var results: [Song] {
+        guard !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return [] }
+        return songs.filter { [$0.title, $0.artist, $0.album, $0.filename].contains { $0.localizedCaseInsensitiveContains(query) } }
+    }
+    var body: some View {
+        List {
+            if results.isEmpty { Text(query.isEmpty ? "Search songs, artists, albums or filenames." : "No matching tracks.").foregroundStyle(.secondary) }
+            ForEach(results) { SongRow(song: $0, songs: results) }
+        }.navigationTitle("Search").searchable(text: $query)
+    }
+}

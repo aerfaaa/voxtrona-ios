@@ -1,0 +1,69 @@
+import Foundation
+import AVFoundation
+import CryptoKit
+import SwiftData
+
+enum LibraryFiles {
+    static var directory: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Music", isDirectory: true)
+    }
+    static func digest(_ url: URL) throws -> String {
+        let file = try FileHandle(forReadingFrom: url)
+        defer { try? file.close() }
+        var hash = SHA256()
+        while let data = try file.read(upToCount: 1_048_576), !data.isEmpty { hash.update(data: data) }
+        return hash.finalize().map { String(format: "%02x", $0) }.joined()
+    }
+    @MainActor static func importFile(_ source: URL, into context: ModelContext) async throws -> Bool {
+        let access = source.startAccessingSecurityScopedResource()
+        defer { if access { source.stopAccessingSecurityScopedResource() } }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let name = UUID().uuidString + "." + source.pathExtension.lowercased()
+        let dest = directory.appendingPathComponent(name)
+        try FileManager.default.copyItem(at: source, to: dest)
+        var keep = false
+        defer { if !keep { try? FileManager.default.removeItem(at: dest) } }
+        let hash = try digest(dest)
+        let songs = try context.fetch(FetchDescriptor<Song>())
+        if songs.contains(where: { $0.digest == hash }) { return false }
+        let file = try AVAudioFile(forReading: dest)
+        let rate = file.processingFormat.sampleRate
+        guard rate > 0 else { throw CocoaError(.fileReadCorruptFile) }
+        let asset = AVURLAsset(url: dest)
+        let common = (try? await asset.load(.commonMetadata)) ?? []
+        let metadata = (try? await asset.load(.metadata)) ?? []
+        let items = common + metadata
+        func string(_ identifier: AVMetadataIdentifier) async -> String? {
+            guard let item = AVMetadataItem.metadataItems(from: items, filteredByIdentifier: identifier).first else { return nil }
+            return try? await item.load(.stringValue)
+        }
+        let title = await string(.commonIdentifierTitle) ?? source.deletingPathExtension().lastPathComponent
+        let artist = await string(.commonIdentifierArtist) ?? "Unknown artist"
+        let album = await string(.commonIdentifierAlbumName) ?? "Unknown album"
+        let genre = await string(.id3MetadataContentType) ?? "Unknown genre"
+        let artItem = AVMetadataItem.metadataItems(from: items, filteredByIdentifier: .commonIdentifierArtwork).first
+        let art = try? await artItem?.load(.dataValue)
+        let attributes = try FileManager.default.attributesOfItem(atPath: dest.path)
+        let song = Song(title: title, artist: artist, album: album, genre: genre, filename: source.lastPathComponent, storedName: name,
+                        folder: source.deletingLastPathComponent().lastPathComponent, digest: hash,
+                        duration: Double(file.length) / rate, bytes: (attributes[.size] as? NSNumber)?.int64Value ?? 0,
+                        artwork: art ?? nil)
+        if let lyrics = await string(.id3MetadataUnsynchronizedLyric) {
+            song.lyrics = lyrics
+        } else if let lyrics = await string(.iTunesMetadataLyrics) {
+            song.lyrics = lyrics
+        }
+        context.insert(song)
+        do { try context.save(); keep = true } catch { context.delete(song); throw error }
+        return true
+    }
+    @MainActor static func delete(_ song: Song, context: ModelContext) throws {
+        let url = song.url
+        let id = song.id
+        for list in try context.fetch(FetchDescriptor<Playlist>()) { list.songIDs.removeAll { $0 == id } }
+        context.delete(song)
+        try context.save()
+        try? FileManager.default.removeItem(at: url)
+    }
+}
