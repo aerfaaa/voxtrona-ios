@@ -2,7 +2,7 @@
 
 ## Current state
 
-No application code has been imported. This document records questions to answer before selecting an implementation architecture.
+No upstream application code has been imported. The SwiftUI fallback is a UI and state scaffold. The [feasibility investigation](feasibility-2026-12-18.md) records the source verification results and limits. The actual Voxtrona Gradle configuration remains unavailable.
 
 ## Areas to inspect
 

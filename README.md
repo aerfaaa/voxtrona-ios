@@ -2,7 +2,7 @@
 
 A community-led investigation into the feasibility of bringing Voxtrona Music to iOS.
 
-> **Status: Research / pre-port.** This repository is not affiliated with or endorsed by the Voxtrona developers. No upstream source code is included at this stage.
+> **Status: Source unavailable for verification.** This repository is not affiliated with or endorsed by the Voxtrona developers. No upstream source code is included.
 
 ## Goals
 
@@ -27,7 +27,7 @@ shared/     Candidate cross-platform/shared code (only after licence review)
 ios/        iOS app target and platform-specific implementation
 ```
 
-Directories will be added as implementation begins.
+The existing SwiftUI fallback lives in `ios/Sources` and is described in [the MVP status](docs/mvp-status.md).
 
 ## Development principles
 
@@ -39,8 +39,8 @@ Directories will be added as implementation begins.
 
 ## Building
 
-There is no buildable iOS target yet. iOS builds require macOS, Xcode, and an appropriate Apple development setup.
+The fallback has an XcodeGen application specification. Generate and build it on macOS with Xcode and XcodeGen. It remains unverified by an Apple build and currently has no audio playback.
 
 ## Project status
 
-See [the porting roadmap](docs/ios-porting-roadmap.md) and [architecture notes](docs/architecture.md).
+See the [feasibility investigation](docs/feasibility-2026-12-18.md), [porting roadmap](docs/ios-porting-roadmap.md) and [architecture notes](docs/architecture.md).

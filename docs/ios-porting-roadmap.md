@@ -1,10 +1,10 @@
 # iOS Porting Roadmap
 
-This roadmap is provisional. Update it only when findings are verified against the upstream source and Apple platform documentation.
+See the [feasibility investigation](feasibility-2026-12-18.md) for the evidence and build results. The roadmap remains conditional on obtaining the original source and its licence.
 
 ## Phase 0 — Upstream due diligence
 
-- [ ] Locate the official Voxtrona source repository.
+- [ ] Obtain the official Voxtrona Android source repository. The cached public repository listing contains the website.
 - [ ] Verify the repository owner and that it is the upstream project.
 - [ ] Read the exact licence and any third-party notices.
 - [ ] Check whether iOS support or an iOS target already exists.
@@ -55,6 +55,6 @@ This roadmap is provisional. Update it only when findings are verified against t
 
 ## Current blockers
 
-- Upstream source and licence have not yet been verified.
-- No iOS build environment or Xcode project has been established.
+- The original Android source and its licence remain unverified.
+- The fallback has an XcodeGen specification. An Apple build environment is still required.
 - Feature parity and proprietary audio licensing remain unknown.
