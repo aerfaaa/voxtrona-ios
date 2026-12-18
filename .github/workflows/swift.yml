@@ -1,22 +1,42 @@
-# This workflow will build a Swift project
-# For more information see: https://docs.github.com/en/actions/automating-builds-and-tests/building-and-testing-swift
-
-name: Swift
+name: iOS build and tests
 
 on:
   push:
-    branches: [ "main" ]
+    branches: ["main"]
   pull_request:
-    branches: [ "main" ]
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
-  build:
-
+  build-and-test:
     runs-on: macos-latest
+    timeout-minutes: 30
 
     steps:
-    - uses: actions/checkout@v4
-    - name: Build
-      run: swift build -v
-    - name: Run tests
-      run: swift test -v
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Build and run tests on an iOS Simulator
+        shell: bash
+        run: |
+          set -o pipefail
+          DEVICE_ID="$(xcrun simctl list devices available | grep -m1 -Eo '[A-F0-9-]{36}')"
+          if [ -z "$DEVICE_ID" ]; then
+            echo "No available iOS Simulator device was found."
+            xcrun simctl list devices available
+            exit 1
+          fi
+
+          echo "Using iOS Simulator: $DEVICE_ID"
+          xcodebuild test \
+            -project VoxtronaIOS.xcodeproj \
+            -scheme VoxtronaIOS \
+            -destination "platform=iOS Simulator,id=$DEVICE_ID" \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            CODE_SIGNING_ALLOWED=NO
