@@ -13,19 +13,27 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: unsigned-ipa-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build-unsigned-ipa:
     runs-on: macos-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
 
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Show Xcode version
-        run: xcodebuild -version
+      - name: Show Xcode and project details
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcodebuild -list -project VoxtronaIOS.xcodeproj
 
-      - name: Archive iOS app without code signing
+      - name: Archive iOS app without signing
         shell: bash
         run: |
           set -o pipefail
@@ -38,31 +46,39 @@ jobs:
             -derivedDataPath "$RUNNER_TEMP/DerivedData" \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY=""
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGN_ENTITLEMENTS=""
 
-      - name: Package unsigned IPA
+      - name: Locate and package app as unsigned IPA
         shell: bash
         run: |
           set -euo pipefail
-          APP_PATH="$RUNNER_TEMP/Auralis.xcarchive/Products/Applications/VoxtronaIOS.app"
+          ARCHIVE="$RUNNER_TEMP/Auralis.xcarchive"
+          PRODUCTS="$ARCHIVE/Products/Applications"
           PACKAGE_DIR="$RUNNER_TEMP/ipa-package"
 
-          if [ ! -d "$APP_PATH" ]; then
-            echo "Archived app not found at: $APP_PATH"
-            find "$RUNNER_TEMP/Auralis.xcarchive/Products" -maxdepth 4 -print
+          echo "Archive products:"
+          find "$ARCHIVE/Products" -maxdepth 5 -print
+
+          APP_PATH="$(find "$PRODUCTS" -maxdepth 2 -type d -name "*.app" -print -quit)"
+          if [ -z "$APP_PATH" ]; then
+            echo "::error::No .app bundle found in the archive."
             exit 1
           fi
 
           mkdir -p "$PACKAGE_DIR/Payload"
-          ditto "$APP_PATH" "$PACKAGE_DIR/Payload/VoxtronaIOS.app"
+          APP_NAME="$(basename "$APP_PATH")"
+          ditto "$APP_PATH" "$PACKAGE_DIR/Payload/$APP_NAME"
           ditto -c -k --sequesterRsrc --keepParent "$PACKAGE_DIR/Payload" "$RUNNER_TEMP/Auralis-unsigned.ipa"
 
           echo "IPA created:"
           ls -lh "$RUNNER_TEMP/Auralis-unsigned.ipa"
           echo "App bundle identifier:"
-          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$PACKAGE_DIR/Payload/VoxtronaIOS.app/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$PACKAGE_DIR/Payload/$APP_NAME/Info.plist"
           echo "Embedded extensions:"
-          find "$PACKAGE_DIR/Payload/VoxtronaIOS.app/PlugIns" -maxdepth 1 -name "*.appex" -print 2>/dev/null || true
+          find "$PACKAGE_DIR/Payload/$APP_NAME/PlugIns" -maxdepth 1 -name "*.appex" -print 2>/dev/null || true
+          echo "IPA contents:"
+          unzip -l "$RUNNER_TEMP/Auralis-unsigned.ipa"
 
       - name: Upload unsigned IPA
         uses: actions/upload-artifact@v4
