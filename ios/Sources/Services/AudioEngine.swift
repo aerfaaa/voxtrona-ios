@@ -8,6 +8,69 @@ struct PrecisionBand: Codable, Identifiable {
     var bandwidth: Float = 1
 }
 
+struct FadeEnvelope {
+    let duration: TimeInterval
+    private(set) var elapsed: TimeInterval = 0
+    private var started: TimeInterval?
+    init(duration: TimeInterval, now: TimeInterval) {
+        self.duration = max(0, duration)
+        started = now
+    }
+    func fraction(at now: TimeInterval) -> Double {
+        guard duration > 0 else { return 1 }
+        let running = started.map { max(0, now - $0) } ?? 0
+        return min(1, max(0, (elapsed + running) / duration))
+    }
+    mutating func pause(at now: TimeInterval) {
+        guard let started else { return }
+        elapsed = min(duration, elapsed + max(0, now - started))
+        self.started = nil
+    }
+    mutating func resume(at now: TimeInterval) {
+        if started == nil { started = now }
+    }
+}
+
+struct ScheduleLedger {
+    private var valid = Set<UUID>()
+    private var completed = Set<UUID>()
+    mutating func register() -> UUID {
+        let token = UUID()
+        valid.insert(token)
+        return token
+    }
+    mutating func complete(_ token: UUID) {
+        if valid.contains(token) { completed.insert(token) }
+    }
+    func isComplete(_ token: UUID?) -> Bool {
+        token.map { completed.contains($0) } ?? false
+    }
+    mutating func retire(_ token: UUID) {
+        valid.remove(token)
+        completed.remove(token)
+    }
+    mutating func invalidate() { valid.removeAll(); completed.removeAll() }
+}
+
+struct TransitionPolicy {
+    enum EndAction: Equatable { case wait, commitPrepared, repeatCurrent, advance, stop }
+    static func endAction(ended: Bool, prepared: Bool, repeatOne: Bool, hasNext: Bool) -> EndAction {
+        guard ended else { return .wait }
+        if prepared { return .commitPrepared }
+        if repeatOne { return .repeatCurrent }
+        return hasNext ? .advance : .stop
+    }
+    static func fadeDuration(requested: Double, remaining: Double, currentDuration: Double,
+                             nextDuration: Double, speed: Double) -> Double? {
+        guard requested > 0, remaining > 0, speed > 0,
+              remaining <= min(requested * speed, min(currentDuration / 2, nextDuration / 2)) else { return nil }
+        return remaining / speed
+    }
+    static func compatible(_ a: AVAudioFormat, _ b: AVAudioFormat) -> Bool {
+        a.sampleRate == b.sampleRate && a.channelCount == b.channelCount && a.commonFormat == b.commonFormat
+    }
+}
+
 struct SoundSettings: Codable {
     static let frequencies: [Float] = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000]
     static let presets: [String: [Float]] = [
@@ -56,10 +119,12 @@ struct SoundSettings: Codable {
     private var files: [AVAudioFile?] = [nil, nil]
     private var active = 0
     private var startFrame: AVAudioFramePosition = 0
-    private var fade: (old: Int, start: TimeInterval, length: Double)?
+    private var fade: (old: Int, envelope: FadeEnvelope)?
     private(set) var playing = false
-    private var pauseTime: TimeInterval?
     private var prepared: AVAudioFile?
+    private var ledgers = [ScheduleLedger(), ScheduleLedger()]
+    private var activeTokens = [UUID?](repeating: nil, count: 2)
+    private var preparedToken: UUID?
 
     init() {
         engine.attach(bus)
@@ -146,9 +211,30 @@ struct SoundSettings: Codable {
         var cursor = frame
         while cursor < file.length {
             let count = AVAudioFrameCount(min(Int64(UInt32.max), file.length - cursor))
-            nodes[index].scheduleSegment(file, startingFrame: cursor, frameCount: count, at: nil)
+            if cursor + Int64(count) == file.length {
+                let token = register(index)
+                activeTokens[index] = token
+                nodes[index].scheduleSegment(file, startingFrame: cursor, frameCount: count, at: nil,
+                                             completionCallbackType: .dataPlayedBack) { [weak self] _ in
+                    Task { @MainActor in self?.complete(token, on: index) }
+                }
+            } else {
+                nodes[index].scheduleSegment(file, startingFrame: cursor, frameCount: count, at: nil)
+            }
             cursor += Int64(count)
         }
+    }
+    private func register(_ index: Int) -> UUID {
+        ledgers[index].register()
+    }
+    private func complete(_ token: UUID, on index: Int) {
+        ledgers[index].complete(token)
+    }
+    private func clearDeck(_ index: Int) {
+        ledgers[index].invalidate()
+        activeTokens[index] = nil
+        nodes[index].stop()
+        mixers[index].outputVolume = 1
     }
     func load(_ url: URL, at seconds: Double = 0, autoplay: Bool) throws {
         let file = try AVAudioFile(forReading: url)
@@ -157,6 +243,7 @@ struct SoundSettings: Codable {
         active = 0
         files = [file, nil]
         connect(0, file: file)
+        connect(1, file: file)
         startFrame = AVAudioFramePosition(max(0, min(seconds * file.processingFormat.sampleRate, Double(max(0, file.length - 1)))))
         schedule(0, file: file, seconds: seconds)
         mixers[0].outputVolume = 1
@@ -167,21 +254,27 @@ struct SoundSettings: Codable {
         try activate()
         nodes[active].play()
         if let fade { nodes[fade.old].play() }
-        if let pauseTime, let current = fade { fade = (current.old, current.start + ProcessInfo.processInfo.systemUptime - pauseTime, current.length) }
-        pauseTime = nil
+        if var current = fade {
+            current.envelope.resume(at: ProcessInfo.processInfo.systemUptime)
+            fade = current
+        }
         playing = true
     }
     func pause() {
+        guard playing else { return }
         nodes.forEach { $0.pause() }
         playing = false
-        pauseTime = ProcessInfo.processInfo.systemUptime
+        if var current = fade {
+            current.envelope.pause(at: ProcessInfo.processInfo.systemUptime)
+            fade = current
+        }
     }
     func stop() {
-        nodes.forEach { $0.stop() }
+        for index in 0..<2 { clearDeck(index) }
         playing = false
         fade = nil
-        pauseTime = nil
         prepared = nil
+        preparedToken = nil
     }
     var duration: Double {
         guard let file = files[active], file.processingFormat.sampleRate > 0 else { return 0 }
@@ -199,19 +292,31 @@ struct SoundSettings: Codable {
         return max(0, Double(startFrame) / rate + elapsed)
     }
     var position: Double { min(duration, rawPosition) }
+    var ended: Bool {
+        if ledgers[active].isComplete(activeTokens[active]) { return true }
+        return duration > 0 && rawPosition >= duration
+    }
     func prepareNext(_ url: URL) -> Bool {
         guard prepared == nil, let current = files[active], let next = try? AVAudioFile(forReading: url),
-              current.processingFormat.sampleRate == next.processingFormat.sampleRate,
-              current.processingFormat.channelCount == next.processingFormat.channelCount,
-              current.processingFormat.commonFormat == next.processingFormat.commonFormat else { return false }
+              TransitionPolicy.compatible(current.processingFormat, next.processingFormat) else { return false }
         prepared = next
-        nodes[active].scheduleFile(next, at: nil)
+        let index = active
+        let token = register(index)
+        preparedToken = token
+        nodes[index].scheduleFile(next, at: nil, completionCallbackType: .dataPlayedBack) { [weak self] _ in
+            Task { @MainActor in self?.complete(token, on: index) }
+        }
         return true
     }
     func commitPrepared() {
         guard let next = prepared, let old = files[active] else { return }
         startFrame -= old.length
         files[active] = next
+        if let oldToken = activeTokens[active] {
+            ledgers[active].retire(oldToken)
+        }
+        activeTokens[active] = preparedToken
+        preparedToken = nil
         prepared = nil
     }
     func seek(_ seconds: Double) throws {
@@ -223,25 +328,22 @@ struct SoundSettings: Codable {
         mixers[active].outputVolume = 1
         if wasPlaying { try play() }
     }
-    func transition(to url: URL, seconds: Double) throws {
+    func transition(to url: URL, seconds: Double) throws -> Bool {
         let nextFile = try AVAudioFile(forReading: url)
-        guard seconds > 0, let oldFile = files[active],
-              oldFile.processingFormat.sampleRate == nextFile.processingFormat.sampleRate,
-              oldFile.processingFormat.channelCount == nextFile.processingFormat.channelCount else {
-            try load(url, autoplay: true)
-            return
-        }
-        if let fade { nodes[fade.old].stop(); self.fade = nil }
+        guard playing, seconds > 0, let oldFile = files[active],
+              TransitionPolicy.compatible(oldFile.processingFormat, nextFile.processingFormat) else { return false }
+        if let fade { clearDeck(fade.old); self.fade = nil }
+        mixers[active].outputVolume = 1
         let next = 1 - active
-        nodes[next].stop()
+        clearDeck(next)
         files[next] = nextFile
-        connect(next, file: nextFile)
         schedule(next, file: nextFile, seconds: 0)
         mixers[next].outputVolume = 0
         nodes[next].play()
-        fade = (active, ProcessInfo.processInfo.systemUptime, seconds)
+        fade = (active, FadeEnvelope(duration: seconds, now: ProcessInfo.processInfo.systemUptime))
         active = next
         startFrame = 0
+        return true
     }
     func updateFade() {
         if spatialEnabled && spatialSettings.orbit && !spatialSettings.positionLocked {
@@ -250,11 +352,11 @@ struct SoundSettings: Codable {
             spatialMixer.position = AVAudio3DPoint(x: Float(sin(angle)) * radius, y: spatialSettings.y, z: Float(-cos(angle)) * radius)
         }
         guard playing, let fade else { return }
-        let fraction = min(1, (ProcessInfo.processInfo.systemUptime - fade.start) / fade.length)
+        let fraction = fade.envelope.fraction(at: ProcessInfo.processInfo.systemUptime)
         mixers[active].outputVolume = Float(fraction)
         mixers[fade.old].outputVolume = Float(1 - fraction)
         if fraction >= 1 {
-            nodes[fade.old].stop()
+            clearDeck(fade.old)
             files[fade.old] = nil
             self.fade = nil
         }

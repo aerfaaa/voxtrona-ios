@@ -1,8 +1,166 @@
 import XCTest
 import SwiftData
+import AVFoundation
 @testable import VoxtronaIOS
 
 final class PlayerTests: XCTestCase {
+    func testPlaylistRemovesMultipleDisplayedSongIDsWithoutIndexDrift() {
+        let a = UUID(), b = UUID(), c = UUID(), d = UUID(), missing = UUID()
+        let list = Playlist(name: "List")
+        list.songIDs = [a, missing, b, c, d, b]
+        let displayed = [a, b, c, d, b]
+        let offsets = IndexSet([1, 3])
+        let ids = Set(offsets.map { displayed[$0] })
+        list.removeSongs(ids)
+        XCTAssertEqual(list.songIDs, [a, missing, c])
+        list.removeSongs([UUID()])
+        XCTAssertEqual(list.songIDs, [a, missing, c])
+    }
+
+    func testQueueMovesMultipleUpcomingEntriesIncludingDuplicateSongs() {
+        let a = UUID(), b = UUID(), c = UUID(), d = UUID()
+        var queue = QueueOrder()
+        queue.replace([a, b, b, c, d], startingAt: b)
+        let before = queue.entries
+        queue.moveUpcoming(snapshot: queue.upcoming.map(\.id), from: IndexSet([0, 2]), to: 3)
+        XCTAssertEqual(queue.entries.map(\.id), [before[0], before[1], before[3], before[2], before[4]].map(\.id))
+        XCTAssertEqual(queue.current?.id, before[1].id)
+    }
+
+    func testQueueRejectsStaleAndInvalidMovesAndRemovesByEntryID() {
+        let a = UUID(), b = UUID()
+        var queue = QueueOrder()
+        queue.replace([a, b, b, a], startingAt: a)
+        let snapshot = queue.upcoming.map(\.id)
+        let duplicate = queue.upcoming[1].id
+        queue.removeUpcoming([duplicate, queue.current!.id])
+        let expected = queue
+        queue.moveUpcoming(snapshot: snapshot, from: IndexSet(integer: 0), to: 2)
+        queue.moveUpcoming(snapshot: queue.upcoming.map(\.id), from: IndexSet(integer: 99), to: 0)
+        queue.moveUpcoming(snapshot: queue.upcoming.map(\.id), from: IndexSet(integer: 0), to: -1)
+        XCTAssertEqual(queue, expected)
+        XCTAssertEqual(queue.ids, [a, b, a])
+        queue.clearUpcoming()
+        XCTAssertEqual(queue.ids, [a])
+    }
+
+    func testRemovingLibrarySongKeepsCurrentOccurrenceAfterEarlierEntriesDisappear() {
+        let a = UUID(), b = UUID(), c = UUID()
+        var queue = QueueOrder()
+        queue.replace([a, b, c, b, a], startingAt: c)
+        let current = queue.current
+        queue.removeSong(b)
+        XCTAssertEqual(queue.current, current)
+        XCTAssertEqual(queue.index, 1)
+        XCTAssertEqual(queue.ids, [a, c, a])
+    }
+
+    func testPlaybackSnapshotRoundTripPreservesOccurrenceAndModes() throws {
+        let a = UUID(), b = UUID()
+        var queue = QueueOrder()
+        queue.replace([a, b, a], startingAt: a)
+        _ = queue.next(repeatAll: false)
+        _ = queue.next(repeatAll: false)
+        let saved = PlaybackSnapshot(queue: queue, currentEntry: queue.current!.id, position: 42.5,
+                                     shuffle: true, repeatMode: .one, originalOrder: [a, a, b])
+        let decoded = try JSONDecoder().decode(PlaybackSnapshot.self, from: JSONEncoder().encode(saved))
+        let restored = try XCTUnwrap(decoded.restored(available: [a, b]) { _ in 100 })
+        XCTAssertEqual(restored.queue.current?.id, queue.current?.id)
+        XCTAssertEqual(restored.queue.index, 2)
+        XCTAssertEqual(restored.position, 42.5)
+        XCTAssertTrue(restored.shuffle)
+        XCTAssertEqual(restored.repeatMode, .one)
+        XCTAssertEqual(restored.originalOrder, [a, a, b])
+    }
+
+    func testSnapshotDropsMissingTracksClampsPositionAndRejectsMissingCurrent() throws {
+        let a = UUID(), b = UUID(), c = UUID()
+        var queue = QueueOrder()
+        queue.replace([a, b, c], startingAt: b)
+        var saved = PlaybackSnapshot(queue: queue, currentEntry: queue.current!.id, position: 500,
+                                     shuffle: false, repeatMode: .all, originalOrder: [a, b, c])
+        let restored = try XCTUnwrap(saved.restored(available: [b, c]) { _ in 60 })
+        XCTAssertEqual(restored.queue.ids, [b, c])
+        XCTAssertEqual(restored.queue.index, 0)
+        XCTAssertEqual(restored.position, 60)
+        XCTAssertEqual(restored.originalOrder, [b, c])
+        XCTAssertNil(saved.restored(available: [a, c]) { _ in 60 })
+        saved.position = .nan
+        XCTAssertEqual(saved.restored(available: [a, b, c]) { _ in 60 }?.position, 0)
+    }
+
+    func testFadePauseResumeAndRepeatedCalls() {
+        var fade = FadeEnvelope(duration: 4, now: 10)
+        XCTAssertEqual(fade.fraction(at: 11), 0.25, accuracy: 0.001)
+        fade.pause(at: 12)
+        fade.pause(at: 50)
+        XCTAssertEqual(fade.fraction(at: 100), 0.5, accuracy: 0.001)
+        fade.resume(at: 100)
+        fade.resume(at: 101)
+        XCTAssertEqual(fade.fraction(at: 101), 0.75, accuracy: 0.001)
+        XCTAssertEqual(fade.fraction(at: 200), 1, accuracy: 0.001)
+    }
+
+    func testRapidChangesIgnoreStaleCompletionsAndKeepPreparedCompletion() {
+        var ledger = ScheduleLedger()
+        let old = ledger.register()
+        ledger.invalidate()
+        let current = ledger.register()
+        let upcoming = ledger.register()
+        ledger.complete(old)
+        XCTAssertFalse(ledger.isComplete(old))
+        XCTAssertFalse(ledger.isComplete(current))
+        ledger.complete(current)
+        ledger.complete(upcoming)
+        ledger.retire(current)
+        ledger.complete(current)
+        XCTAssertFalse(ledger.isComplete(current))
+        XCTAssertTrue(ledger.isComplete(upcoming))
+    }
+
+    func testFadeWindowRespectsBothTracksAndPlaybackSpeed() {
+        XCTAssertNil(TransitionPolicy.fadeDuration(requested: 4, remaining: 3, currentDuration: 20, nextDuration: 4, speed: 1))
+        XCTAssertEqual(TransitionPolicy.fadeDuration(requested: 4, remaining: 2, currentDuration: 20, nextDuration: 4, speed: 2), 1)
+        XCTAssertNil(TransitionPolicy.fadeDuration(requested: 4, remaining: 0, currentDuration: 20, nextDuration: 4, speed: 1))
+        XCTAssertNil(TransitionPolicy.fadeDuration(requested: 0, remaining: 1, currentDuration: 20, nextDuration: 4, speed: 1))
+    }
+
+    func testIncompatibleAudioFormatsDoNotCrossfade() throws {
+        let mono = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: 44_100, channels: 1))
+        let stereo = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: 44_100, channels: 2))
+        let otherRate = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 2))
+        XCTAssertTrue(TransitionPolicy.compatible(stereo, stereo))
+        XCTAssertFalse(TransitionPolicy.compatible(mono, stereo))
+        XCTAssertFalse(TransitionPolicy.compatible(stereo, otherRate))
+    }
+
+    func testEndOfTrackPrioritizesPreparedAudioAndHandlesRepeatAndStop() {
+        XCTAssertEqual(TransitionPolicy.endAction(ended: false, prepared: true, repeatOne: false, hasNext: true), .wait)
+        XCTAssertEqual(TransitionPolicy.endAction(ended: true, prepared: true, repeatOne: true, hasNext: true), .commitPrepared)
+        XCTAssertEqual(TransitionPolicy.endAction(ended: true, prepared: false, repeatOne: true, hasNext: false), .repeatCurrent)
+        XCTAssertEqual(TransitionPolicy.endAction(ended: true, prepared: false, repeatOne: false, hasNext: true), .advance)
+        XCTAssertEqual(TransitionPolicy.endAction(ended: true, prepared: false, repeatOne: false, hasNext: false), .stop)
+    }
+
+    func testSnapshotRejectsDuplicateQueueEntryIdentity() throws {
+        let song = UUID()
+        var queue = QueueOrder()
+        queue.replace([song, song], startingAt: song)
+        let saved = PlaybackSnapshot(queue: queue, currentEntry: queue.current!.id, position: -5,
+                                     shuffle: false, repeatMode: .off, originalOrder: [song, song])
+        let restored = try XCTUnwrap(saved.restored(available: [song]) { _ in 30 })
+        XCTAssertNotEqual(restored.queue.entries[0].id, restored.queue.entries[1].id)
+        XCTAssertEqual(restored.position, 0)
+        let data = try JSONEncoder().encode(saved)
+        var object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        var encodedQueue = try XCTUnwrap(object["queue"] as? [String: Any])
+        var entries = try XCTUnwrap(encodedQueue["entries"] as? [[String: Any]])
+        entries[1]["id"] = entries[0]["id"]
+        encodedQueue["entries"] = entries
+        object["queue"] = encodedQueue
+        let corrupt = try JSONDecoder().decode(PlaybackSnapshot.self, from: JSONSerialization.data(withJSONObject: object))
+        XCTAssertNil(corrupt.restored(available: [song]) { _ in 30 })
+    }
     func testQueueRepeatAndPrevious() {
         let a = UUID(), b = UUID()
         var queue = QueueOrder()

@@ -5,6 +5,7 @@ import MediaPlayer
 import SwiftData
 import Combine
 import WidgetKit
+import UIKit
 
 @MainActor final class Player: ObservableObject {
     static weak var active: Player?
@@ -12,14 +13,15 @@ import WidgetKit
     @Published private(set) var playing = false
     @Published private(set) var position: Double = 0
     @Published private(set) var queue = QueueOrder()
-    @Published var shuffle = false
-    @Published var repeatMode: RepeatMode = .off { didSet { invalidatePrepared() } }
+    @Published private(set) var shuffle = false
+    @Published var repeatMode: RepeatMode = .off { didSet { invalidatePrepared(); savePosition() } }
     @Published var sound: SoundSettings {
         didSet {
             if oldValue.crossfade != sound.crossfade { invalidatePrepared() }
             if let data = try? JSONEncoder().encode(sound) { UserDefaults.standard.set(data, forKey: "sound") }
             audio.configure(sound)
             if oldValue.spatial != sound.spatial {
+                invalidatePrepared()
                 let wasPlaying = playing
                 let savedPosition = position
                 audio.setSpatialRoute(sound.spatial)
@@ -42,17 +44,33 @@ import WidgetKit
     private var resumeAfterInterruption = false
     private var originalOrder: [UUID] = []
     private var prepared: (id: UUID, order: QueueOrder)?
+    private var deferredTransition: UUID?
 
     init(context: ModelContext) {
         self.context = context
         if let data = UserDefaults.standard.data(forKey: "sound"),
            let saved = try? JSONDecoder().decode(SoundSettings.self, from: data) { sound = saved }
         else { sound = SoundSettings() }
+        shuffle = UserDefaults.standard.bool(forKey: "playbackShuffle")
+        if let mode = UserDefaults.standard.string(forKey: "playbackRepeat").flatMap(RepeatMode.init(rawValue:)) {
+            repeatMode = mode
+        }
         Self.active = self
         audio.configure(sound)
         audio.setSpatialRoute(sound.spatial)
         setupSystem()
-        if let id = UserDefaults.standard.string(forKey: "lastSong").flatMap(UUID.init(uuidString:)),
+        if let data = UserDefaults.standard.data(forKey: "playbackSnapshot"),
+           let saved = try? JSONDecoder().decode(PlaybackSnapshot.self, from: data),
+           let songs = try? context.fetch(FetchDescriptor<Song>()),
+           let restored = saved.restored(available: Set(songs.map(\.id)), duration: { id in songs.first { $0.id == id }?.duration }),
+           let id = restored.queue.current?.songID, let song = find(id) {
+            queue = restored.queue
+            shuffle = restored.shuffle
+            repeatMode = restored.repeatMode
+            originalOrder = restored.originalOrder
+            load(song, at: restored.position, autoplay: false)
+        } else if UserDefaults.standard.data(forKey: "playbackSnapshot") == nil,
+                  let id = UserDefaults.standard.string(forKey: "lastSong").flatMap(UUID.init(uuidString:)),
            let song = find(id) {
             let saved = (UserDefaults.standard.stringArray(forKey: "lastQueue") ?? []).compactMap(UUID.init(uuidString:)).filter { find($0) != nil }
             queue.replace(saved.contains(id) ? saved : [id], startingAt: id)
@@ -73,25 +91,37 @@ import WidgetKit
     }
     func start(_ song: Song, from songs: [Song]) {
         var ids = songs.map(\.id)
-        originalOrder = ids
-        if shuffle { ids.removeAll { $0 == song.id }; ids.shuffle(); ids.insert(song.id, at: 0) }
+        let original = ids
+        if shuffle {
+            if let index = ids.firstIndex(of: song.id) { ids.remove(at: index) }
+            ids.shuffle()
+            ids.insert(song.id, at: 0)
+        }
         if !ids.contains(song.id) { ids.insert(song.id, at: 0) }
-        queue.replace(ids, startingAt: song.id)
-        load(song, autoplay: true)
+        var order = QueueOrder()
+        order.replace(ids, startingAt: song.id)
+        load(song, order: order, original: original, autoplay: true)
     }
-    private func load(_ song: Song, at seconds: Double = 0, autoplay: Bool) {
+    private func load(_ song: Song, at seconds: Double = 0, order: QueueOrder? = nil,
+                      original: [UUID]? = nil, autoplay: Bool) {
         prepared = nil
+        deferredTransition = nil
         do {
             try audio.load(song.url, at: seconds, autoplay: autoplay)
             finishListen()
+            if let order { queue = order }
+            if let original { originalOrder = original }
             current = song
-            position = seconds
+            position = min(max(0, seconds), audio.duration)
             playing = autoplay
             lastTick = ProcessInfo.processInfo.systemUptime
+            savePosition()
             publish()
         } catch {
             audio.stop()
             playing = false
+            if let current { try? audio.load(current.url, at: position, autoplay: false) }
+            publish()
             self.error = "Unable to play \(song.title). The file may be missing or unsupported. \(error.localizedDescription)"
         }
     }
@@ -130,50 +160,49 @@ import WidgetKit
             pause()
             return
         }
-        queue = order
-        load(song, autoplay: true)
+        load(song, order: order, autoplay: true)
     }
     func previous() {
         if position > 3 { seek(0); return }
         var order = queue
         if let id = order.previous(), let song = find(id) {
-            queue = order
-            load(song, autoplay: true)
+            load(song, order: order, autoplay: true)
         } else { seek(0) }
     }
     func enqueue(_ song: Song, next: Bool) {
         invalidatePrepared()
         if queue.ids.isEmpty { start(song, from: [song]); return }
-        let index = next ? min(queue.index + 1, queue.ids.count) : queue.ids.count
-        queue.ids.insert(song.id, at: index)
+        queue.enqueue(song.id, next: next)
+        savePosition()
     }
-    func moveQueue(from: IndexSet, to: Int) {
-        // Keep the currently playing entry fixed.
-        guard from.allSatisfy({ $0 > queue.index }), to > queue.index else { return }
+    func moveQueue(snapshot: [UUID], from: IndexSet, to: Int) {
         invalidatePrepared()
-        queue.ids.move(fromOffsets: from, toOffset: to)
+        queue.moveUpcoming(snapshot: snapshot, from: from, to: to)
+        savePosition()
     }
-    func removeQueue(_ offsets: IndexSet) {
+    func removeQueue(_ entryIDs: Set<UUID>) {
         invalidatePrepared()
-        for index in offsets.sorted(by: >) where index > queue.index && index < queue.ids.count {
-            queue.ids.remove(at: index)
-        }
+        queue.removeUpcoming(entryIDs)
+        savePosition()
     }
     func clearUpcoming() {
         invalidatePrepared()
-        guard !queue.ids.isEmpty else { return }
-        queue.ids = Array(queue.ids.prefix(queue.index + 1))
+        queue.clearUpcoming()
+        savePosition()
     }
     func setShuffle(_ enabled: Bool) {
+        guard enabled != shuffle else { return }
         invalidatePrepared()
         shuffle = enabled
-        guard queue.index < queue.ids.count else { return }
-        var tail = Array(queue.ids.dropFirst(queue.index + 1))
-        if enabled { tail.shuffle() }
-        else {
-            tail.sort { (originalOrder.firstIndex(of: $0) ?? Int.max) < (originalOrder.firstIndex(of: $1) ?? Int.max) }
+        queue.reorderUpcoming { tail in
+            if enabled { return tail.shuffled() }
+            return tail.enumerated().sorted {
+                let a = originalOrder.firstIndex(of: $0.element.songID) ?? Int.max
+                let b = originalOrder.firstIndex(of: $1.element.songID) ?? Int.max
+                return a == b ? $0.offset < $1.offset : a < b
+            }.map(\.element)
         }
-        queue.ids = Array(queue.ids.prefix(queue.index + 1)) + tail
+        savePosition()
     }
     func willDelete(_ song: Song) {
         invalidatePrepared()
@@ -186,14 +215,16 @@ import WidgetKit
             queue = QueueOrder()
             MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
             UserDefaults.standard.removeObject(forKey: "lastSong")
+            UserDefaults.standard.removeObject(forKey: "playbackSnapshot")
+            UserDefaults.standard.removeObject(forKey: "lastQueue")
         } else {
-            let id = current?.id
-            queue.ids.removeAll { $0 == song.id }
-            queue.index = queue.ids.firstIndex { $0 == id } ?? 0
+            queue.removeSong(song.id)
+            savePosition()
         }
     }
     func clearHistory() { listen = nil }
     private func invalidatePrepared() {
+        deferredTransition = nil
         guard prepared != nil, let current else { return }
         prepared = nil
         do { try audio.load(current.url, at: position, autoplay: playing) }
@@ -230,17 +261,22 @@ import WidgetKit
         let remaining = max(0, audio.duration - position)
         var order = queue
         let candidate = repeatMode == .one ? song.id : order.next(repeatAll: repeatMode == .all)
-        let fade = min(sound.crossfade, song.duration / 2)
-        if let pending = prepared, audio.rawPosition >= audio.duration {
-            audio.commitPrepared()
-            if let nextSong = find(pending.id) {
-                finishListen()
-                queue = pending.order
-                current = nextSong
-                position = audio.position
-                publish()
-            }
+        let fade = sound.crossfade
+        let action = TransitionPolicy.endAction(ended: audio.ended, prepared: prepared != nil,
+                                                repeatOne: repeatMode == .one, hasNext: candidate != nil)
+        if action == .commitPrepared, let pending = prepared {
             prepared = nil
+            guard let nextSong = find(pending.id) else {
+                load(song, at: song.duration, autoplay: false)
+                return
+            }
+            audio.commitPrepared()
+            finishListen()
+            queue = pending.order
+            current = nextSong
+            position = audio.position
+            savePosition()
+            publish()
             return
         }
         if fade == 0, prepared == nil, remaining < 2, remaining > 0,
@@ -248,22 +284,33 @@ import WidgetKit
             prepared = (id, order)
         }
         if prepared != nil { return }
-        if remaining <= 0.08 {
-            if repeatMode == .one { load(song, autoplay: true) }
-            else if let id = candidate, let nextSong = find(id) {
-                queue = order
-                load(nextSong, autoplay: true)
-            } else { pause() }
-        } else if fade > 0, remaining <= fade, repeatMode != .one,
-                  let id = candidate, let nextSong = find(id) {
+        if action != .wait {
+            if action == .repeatCurrent { load(song, autoplay: true) }
+            else if action == .advance, let id = candidate, let nextSong = find(id) {
+                load(nextSong, order: order, autoplay: true)
+            } else {
+                position = audio.duration
+                pause()
+            }
+        } else if fade > 0, remaining <= fade * Double(sound.speed), repeatMode != .one, let id = candidate,
+                  id != deferredTransition, let nextSong = find(id) {
             do {
-                try audio.transition(to: nextSong.url, seconds: remaining / Double(max(0.5, sound.speed)))
+                guard let seconds = TransitionPolicy.fadeDuration(requested: fade, remaining: remaining,
+                    currentDuration: song.duration, nextDuration: nextSong.duration, speed: Double(sound.speed)) else { return }
+                guard try audio.transition(to: nextSong.url, seconds: seconds) else {
+                    deferredTransition = id
+                    return
+                }
                 finishListen()
                 queue = order
                 current = nextSong
                 position = 0
+                savePosition()
                 publish()
-            } catch { self.error = error.localizedDescription; pause() }
+            } catch {
+                // Keep the current track playing. The normal end-of-track load reports errors.
+                deferredTransition = id
+            }
         }
     }
     private func finishListen() {
@@ -274,7 +321,12 @@ import WidgetKit
         listen = nil
     }
     private func savePosition() {
-        if let current {
+        UserDefaults.standard.set(shuffle, forKey: "playbackShuffle")
+        UserDefaults.standard.set(repeatMode.rawValue, forKey: "playbackRepeat")
+        if let current, let entry = queue.current, entry.songID == current.id {
+            let snapshot = PlaybackSnapshot(queue: queue, currentEntry: entry.id, position: position,
+                                            shuffle: shuffle, repeatMode: repeatMode, originalOrder: originalOrder)
+            if let data = try? JSONEncoder().encode(snapshot) { UserDefaults.standard.set(data, forKey: "playbackSnapshot") }
             UserDefaults.standard.set(current.id.uuidString, forKey: "lastSong")
             UserDefaults.standard.set(position, forKey: "lastPosition")
             UserDefaults.standard.set(queue.ids.map(\.uuidString), forKey: "lastQueue")
@@ -297,6 +349,16 @@ import WidgetKit
         WidgetSnapshot.write(song: current, playing: playing)
     }
     private func setupSystem() {
+        for name in [UIApplication.willResignActiveNotification, UIApplication.willTerminateNotification] {
+            NotificationCenter.default.publisher(for: name)
+                .sink { [weak self] _ in
+                    Task { @MainActor in
+                        guard let self else { return }
+                        if self.playing { self.position = self.audio.position }
+                        self.savePosition()
+                    }
+                }.store(in: &observers)
+        }
         let commands = MPRemoteCommandCenter.shared()
         commands.playCommand.addTarget { [weak self] _ in
             Task { @MainActor in if self?.playing == false { self?.toggle() } }

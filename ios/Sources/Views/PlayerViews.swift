@@ -133,19 +133,22 @@ func timeLabel(_ seconds: Double) -> String {
 struct QueueView: View {
     @EnvironmentObject var player: Player
     var body: some View {
+        let upcoming = player.queue.upcoming
         List {
             if let song = player.current { Section("Playing") { Text(song.title) } }
             Section("Up next") {
-                let indices = Array(player.queue.ids.indices.filter { $0 > player.queue.index })
-                if indices.isEmpty { Text("Queue is empty").foregroundStyle(.secondary) }
-                ForEach(indices, id: \.self) { index in
-                    if let song = player.find(player.queue.ids[index]) { Text(song.title) }
+                if upcoming.isEmpty { Text("Queue is empty").foregroundStyle(.secondary) }
+                ForEach(upcoming) { entry in
+                    if let song = player.find(entry.songID) { Text(song.title) }
+                    else { Text("Unavailable track") }
                 }
                 .onMove { offsets, destination in
-                    let start = player.queue.index + 1
-                    player.moveQueue(from: IndexSet(offsets.map { $0 + start }), to: destination + start)
+                    player.moveQueue(snapshot: upcoming.map(\.id), from: offsets, to: destination)
                 }
-                .onDelete { offsets in player.removeQueue(IndexSet(offsets.map { $0 + player.queue.index + 1 })) }
+                .onDelete { offsets in
+                    let ids = Set(offsets.compactMap { upcoming.indices.contains($0) ? upcoming[$0].id : nil })
+                    player.removeQueue(ids)
+                }
             }
             Button("Clear upcoming", role: .destructive) { player.clearUpcoming() }
         }.navigationTitle("Queue").toolbar { EditButton() }

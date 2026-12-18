@@ -1,5 +1,13 @@
 # Feature coverage
 
+## Playback and collection fixes
+
+- Playlist deletion resolves the displayed selection to song IDs before mutating the playlist.
+- Queue entries have independent IDs, including repeated songs. Moves reject stale snapshots and invalid offsets, and deletion affects upcoming entry IDs only. Removing a library song preserves the current occurrence.
+- A Codable playback snapshot persists the current queue occurrence, position, queue, shuffle, repeat and original ordering. Restoration drops missing tracks, clamps position and rejects a missing current entry. Launch restores paused. Legacy position data is read when no snapshot exists.
+- Crossfades use a pause-aware envelope. Stopping or replacing a deck invalidates its scheduled completions and resets its gain. Incompatible formats finish the current track before switching. End-of-track handling prioritises prepared audio, then repeat or advance, then stop.
+- XCTest cases cover multi-delete, duplicate queue entries, stale moves, snapshot restoration, fade timing, stale completions, format compatibility and end-of-track decisions. Apple execution remains pending on macOS.
+
 All implementation entries below are source-level assessments. An Apple build and device verification remain outstanding.
 
 | Area | Implementation | Limits and verification |

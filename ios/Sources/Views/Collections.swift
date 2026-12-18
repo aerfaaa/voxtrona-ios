@@ -19,7 +19,11 @@ struct PlaylistsView: View {
                         Button("Delete", role: .destructive) { context.delete(list) }
                     }
             }
-            .onDelete { offsets in for i in offsets { context.delete(lists[i]) } }
+            .onDelete { offsets in
+                let displayed = lists
+                let ids = Set(offsets.compactMap { displayed.indices.contains($0) ? displayed[$0].id : nil })
+                for list in displayed where ids.contains(list.id) { context.delete(list) }
+            }
         }
         .navigationTitle("Playlists")
         .toolbar { Button { editing = nil; name = ""; prompt = true } label: { Image(systemName: "plus") } }
@@ -42,10 +46,14 @@ struct PlaylistDetail: View {
     @State private var selected = Set<UUID>()
     private var items: [Song] { list.songIDs.compactMap { id in songs.first { $0.id == id } } }
     var body: some View {
+        let displayed = items
         List {
-            if items.isEmpty { Text("Add tracks to this playlist.").foregroundStyle(.secondary) }
-            ForEach(items) { SongRow(song: $0, songs: items) }
-                .onDelete { offsets in for i in offsets { list.songIDs.removeAll { $0 == items[i].id } } }
+            if displayed.isEmpty { Text("Add tracks to this playlist.").foregroundStyle(.secondary) }
+            ForEach(displayed) { SongRow(song: $0, songs: displayed) }
+                .onDelete { offsets in
+                    let ids = Set(offsets.compactMap { displayed.indices.contains($0) ? displayed[$0].id : nil })
+                    list.removeSongs(ids)
+                }
         }
         .navigationTitle(list.name)
         .toolbar { Button("Add") { selected.removeAll(); adding = true } }
