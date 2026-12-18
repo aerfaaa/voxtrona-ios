@@ -1,0 +1,66 @@
+name: Build unsigned iOS IPA
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-unsigned-ipa:
+    runs-on: macos-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Archive iOS app without code signing
+        shell: bash
+        run: |
+          set -o pipefail
+          xcodebuild archive \
+            -project VoxtronaIOS.xcodeproj \
+            -scheme VoxtronaIOS \
+            -configuration Release \
+            -destination "generic/platform=iOS" \
+            -archivePath "$RUNNER_TEMP/Auralis.xcarchive" \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=""
+
+      - name: Package unsigned IPA
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP_PATH="$RUNNER_TEMP/Auralis.xcarchive/Products/Applications/VoxtronaIOS.app"
+          PACKAGE_DIR="$RUNNER_TEMP/ipa-package"
+
+          if [ ! -d "$APP_PATH" ]; then
+            echo "Archived app not found at: $APP_PATH"
+            find "$RUNNER_TEMP/Auralis.xcarchive/Products" -maxdepth 4 -print
+            exit 1
+          fi
+
+          mkdir -p "$PACKAGE_DIR/Payload"
+          ditto "$APP_PATH" "$PACKAGE_DIR/Payload/VoxtronaIOS.app"
+          ditto -c -k --sequesterRsrc --keepParent "$PACKAGE_DIR/Payload" "$RUNNER_TEMP/Auralis-unsigned.ipa"
+
+          echo "IPA created:"
+          ls -lh "$RUNNER_TEMP/Auralis-unsigned.ipa"
+          echo "App bundle identifier:"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$PACKAGE_DIR/Payload/VoxtronaIOS.app/Info.plist"
+          echo "Embedded extensions:"
+          find "$PACKAGE_DIR/Payload/VoxtronaIOS.app/PlugIns" -maxdepth 1 -name "*.appex" -print 2>/dev/null || true
+
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Auralis-unsigned-ipa
+          path: ${{ runner.temp }}/Auralis-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 14
