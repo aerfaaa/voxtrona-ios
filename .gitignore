@@ -1,0 +1,37 @@
+# macOS
+.DS_Store
+
+# Xcode
+DerivedData/
+build/
+*.xcuserstate
+*.xcworkspace/xcuserdata/
+*.xcodeproj/xcuserdata/
+*.ipa
+*.dSYM
+*.dSYM.zip
+
+# Swift / SwiftPM
+.build/
+.swiftpm/
+
+# Kotlin / Gradle
+.gradle/
+**/build/
+local.properties
+*.hprof
+
+# IDEs
+.idea/
+.vscode/
+*.iml
+
+# Signing material and secrets
+*.p12
+*.mobileprovision
+*.provisionprofile
+*.cer
+*.p8
+.env
+.env.*
+!.env.example
