@@ -2,8 +2,25 @@ import Foundation
 import AVFoundation
 import CryptoKit
 import SwiftData
+import ImageIO
+import UniformTypeIdentifiers
 
 enum LibraryFiles {
+    static func compactArtwork(_ data: Data?, maxPixelSize: Int = 1200) -> Data? {
+        guard let data, maxPixelSize > 0,
+              let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxPixelSize
+        ]
+        guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+        let output = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(output, UTType.jpeg.identifier as CFString, 1, nil) else { return nil }
+        CGImageDestinationAddImage(destination, image, [kCGImageDestinationLossyCompressionQuality: 0.82] as CFDictionary)
+        guard CGImageDestinationFinalize(destination) else { return nil }
+        return output as Data
+    }
     static var directory: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Music", isDirectory: true)
@@ -48,7 +65,7 @@ enum LibraryFiles {
         let song = Song(title: title, artist: artist, album: album, genre: genre, filename: source.lastPathComponent, storedName: name,
                         folder: source.deletingLastPathComponent().lastPathComponent, digest: hash,
                         duration: Double(file.length) / rate, bytes: (attributes[.size] as? NSNumber)?.int64Value ?? 0,
-                        artwork: art ?? nil)
+                        artwork: compactArtwork(art ?? nil))
         if let lyrics = await string(.id3MetadataUnsynchronizedLyric) {
             song.lyrics = lyrics
         } else if let lyrics = await string(.iTunesMetadataLyrics) {
