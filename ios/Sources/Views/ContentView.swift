@@ -256,7 +256,7 @@ struct AlbumGroup: Identifiable {
     let songs: [Song]
     var id: String { artist + "::" + name }
     var artwork: Data? { songs.first(where: { $0.artwork != nil })?.artwork }
-    var year: Int { songs.map(\\.releaseYear).filter { $0 > 0 }.min() ?? 0 }
+    var year: Int { songs.map(\.releaseYear).filter { $0 > 0 }.min() ?? 0 }
 }
 
 struct GroupBrowser: View {
