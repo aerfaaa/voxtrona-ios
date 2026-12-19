@@ -59,13 +59,22 @@ enum LibraryFiles {
         let artist = await string(.commonIdentifierArtist) ?? "Unknown artist"
         let album = await string(.commonIdentifierAlbumName) ?? "Unknown album"
         let genre = await string(.id3MetadataContentType) ?? "Unknown genre"
+        let releaseDate = await string(.commonIdentifierCreationDate) ?? await string(.id3MetadataYear) ?? ""
+        let releaseYear = Int(releaseDate.prefix(4)) ?? 0
+        func numericMetadata(_ identifier: AVMetadataIdentifier) async -> Int {
+            guard let value = await string(identifier) else { return 0 }
+            let first = value.split(separator: "/").first ?? Substring(value)
+            return Int(first) ?? 0
+        }
+        let trackNumber = await numericMetadata(.iTunesMetadataTrackNumber)
+        let discNumber = await numericMetadata(.iTunesMetadataDiscNumber)
         let artItem = AVMetadataItem.metadataItems(from: items, filteredByIdentifier: .commonIdentifierArtwork).first
         let art = try? await artItem?.load(.dataValue)
         let attributes = try FileManager.default.attributesOfItem(atPath: dest.path)
         let song = Song(title: title, artist: artist, album: album, genre: genre, filename: source.lastPathComponent, storedName: name,
                         folder: source.deletingLastPathComponent().lastPathComponent, digest: hash,
                         duration: Double(file.length) / rate, bytes: (attributes[.size] as? NSNumber)?.int64Value ?? 0,
-                        artwork: compactArtwork(art ?? nil))
+                        artwork: compactArtwork(art ?? nil), releaseYear: releaseYear, trackNumber: trackNumber, discNumber: discNumber)
         if let lyrics = await string(.id3MetadataUnsynchronizedLyric) {
             song.lyrics = lyrics
         } else if let lyrics = await string(.iTunesMetadataLyrics) {
