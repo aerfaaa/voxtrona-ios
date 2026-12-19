@@ -261,7 +261,9 @@ struct SoundSettings: Codable {
         files = [file, nil]
         connect(0, file: file)
         connect(1, file: file)
-        startFrame = AVAudioFramePosition(max(0, min(seconds * file.processingFormat.sampleRate, Double(max(0, file.length - 1))))))
+        let requestedFrame = seconds * file.processingFormat.sampleRate
+        let lastFrame = Double(max(0, file.length - 1))
+        startFrame = AVAudioFramePosition(max(0, min(requestedFrame, lastFrame)))
         schedule(0, file: file, seconds: seconds)
         mixers[0].outputVolume = 1
         if autoplay { try play() }
@@ -340,7 +342,9 @@ struct SoundSettings: Codable {
         guard let file = files[active] else { return }
         let wasPlaying = playing
         stop()
-        startFrame = AVAudioFramePosition(max(0, min(seconds * file.processingFormat.sampleRate, Double(max(0, file.length - 1))))
+        let requestedFrame = seconds * file.processingFormat.sampleRate
+        let lastFrame = Double(max(0, file.length - 1))
+        startFrame = AVAudioFramePosition(max(0, min(requestedFrame, lastFrame)))
         schedule(active, file: file, seconds: seconds)
         mixers[active].outputVolume = 1
         if wasPlaying { try play() }
