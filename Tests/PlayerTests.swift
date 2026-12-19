@@ -1,6 +1,7 @@
 import XCTest
 import SwiftData
 import AVFoundation
+import UIKit
 @testable import VoxtronaIOS
 
 final class PlayerTests: XCTestCase {
@@ -194,6 +195,22 @@ final class PlayerTests: XCTestCase {
             XCTAssertTrue(curve.allSatisfy { $0.isFinite }, "\\(name) contains a non-finite gain")
             XCTAssertTrue(curve.allSatisfy { (-12...12).contains($0) }, "\\(name) exceeds the supported EQ range")
         }
+    }
+
+    func testImportedArtworkIsDownsampledAndCompressed() throws {
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: 1800, height: 1200))
+        let original = renderer.image { context in
+            UIColor.systemIndigo.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 1800, height: 1200))
+        }
+        let sourceData = try XCTUnwrap(original.jpegData(compressionQuality: 1))
+        let compactData = try XCTUnwrap(LibraryFiles.compactArtwork(sourceData))
+        let compactImage = try XCTUnwrap(UIImage(data: compactData))
+
+        XCTAssertLessThanOrEqual(compactImage.size.width, 1200)
+        XCTAssertLessThanOrEqual(compactImage.size.height, 1200)
+        XCTAssertLessThan(compactData.count, sourceData.count)
+        XCTAssertNil(LibraryFiles.compactArtwork(Data([0x00, 0x01, 0x02])))
     }
 
     func testHeadroom() {
