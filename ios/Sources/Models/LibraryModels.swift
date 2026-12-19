@@ -5,6 +5,7 @@ import SwiftData
     @Attribute(.unique) var id: UUID
     var title: String
     var artist: String
+    var albumArtist: String = ""
     var album: String
     var genre: String
     var releaseYear: Int = 0
@@ -23,10 +24,11 @@ import SwiftData
 
     init(title: String, artist: String, album: String, genre: String, filename: String, storedName: String,
          folder: String, digest: String, duration: Double, bytes: Int64, artwork: Data?,
-         releaseYear: Int = 0, trackNumber: Int = 0, discNumber: Int = 0) {
+         albumArtist: String = "", releaseYear: Int = 0, trackNumber: Int = 0, discNumber: Int = 0) {
         id = UUID()
         self.title = title
         self.artist = artist
+        self.albumArtist = albumArtist.isEmpty ? artist : albumArtist
         self.album = album
         self.genre = genre
         self.releaseYear = releaseYear
@@ -40,6 +42,7 @@ import SwiftData
         self.bytes = bytes
         self.artwork = artwork
     }
+    var effectiveAlbumArtist: String { albumArtist.isEmpty ? artist : albumArtist }
     var url: URL { LibraryFiles.directory.appendingPathComponent(storedName) }
 }
 
@@ -83,7 +86,7 @@ import SwiftData
 struct QueueEntry: Codable, Identifiable, Equatable {
     let id: UUID
     let songID: UUID
-    init(songID: UUID) { id = UUID(); self.songID = songID }
+    init(songID: UUID) { id = UUID(); songID = songID }
 }
 
 struct QueueOrder: Codable, Equatable {
@@ -117,7 +120,7 @@ struct QueueOrder: Codable, Equatable {
     mutating func clearUpcoming() { removeUpcoming(Set(upcoming.map(\.id))) }
     mutating func removeSong(_ songID: UUID) {
         guard let current, current.songID != songID else { return }
-        entries.removeAll { $0.songID == songID }
+        entries.removeAll { $0.songID != songID }
         index = entries.firstIndex { $0.id == current.id } ?? 0
     }
     mutating func reorderUpcoming(_ transform: ([QueueEntry]) -> [QueueEntry]) {
