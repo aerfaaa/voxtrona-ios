@@ -73,13 +73,30 @@ struct TransitionPolicy {
 
 struct SoundSettings: Codable {
     static let frequencies: [Float] = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000]
+
+    // ReChord's 12-band starting curves adapted to this app's 10-band EQ.
+    // The 6 kHz and 12 kHz intermediate points are omitted to match the
+    // existing native AVAudioUnitEQ centre frequencies.
     static let presets: [String: [Float]] = [
         "Flat": [0,0,0,0,0,0,0,0,0,0],
-        "Rock": [5,4,2,-1,-2,0,3,5,5,4],
-        "Pop": [-1,2,4,4,2,0,-1,-1,1,2],
-        "Jazz": [4,3,1,2,-2,-2,0,2,3,4],
-        "Classical": [4,3,2,1,-2,-2,0,2,3,4]
+        "Acoustic": [3,2.5,1.5,1,0,1.5,2,2.5,2,1],
+        "Bass Boost": [6,5.5,4,2.5,1,0,0,0,0,0],
+        "Bass Cut": [-6,-5.5,-4,-2.5,-1,0,0,0,0,0],
+        "Vocal": [-3,-2.5,-1.5,0,1.5,3.5,3.5,2.5,0.5,-1],
+        "Treble Boost": [0,0,0,0,0,0,1,2,4,5],
+        "Treble Cut": [0,0,0,0,0,0,-1,-2,-4,-5],
+        "Loudness": [6,5,3.5,1.5,0,-1.5,-1.5,0,3,5],
+        "Spoken Word": [-5,-4.5,-2.5,0,2,4,3.5,2.5,0,-2.5],
+        "Electronic": [5.5,4.5,3,0.5,-1,0,0.5,1.5,3.5,4],
+        "Rock": [4.5,3.5,2.5,0.5,-1,-1.5,0,1.5,3,3.5],
+        "Hip-Hop": [6,5.5,4,2,0,-1,0,1,2.5,2.5],
+        "Jazz": [3,2.5,1.5,0.5,0,1,1.5,1.5,2,2.5],
+        "Classical": [3,2.5,2,1,0,0,0.5,1.5,2.5,3],
+        "Small Speakers": [5,4.5,4,3,1.5,0.5,0,-0.5,-1.5,-2],
+        "Late Night": [3,2.5,1,0.5,0,1.5,1.5,0.5,-1.5,-3],
+        "Pop": [-1,2,4,4,2,0,-1,-1,1,2]
     ]
+
     var gains = Array(repeating: Float(0), count: 10)
     var preamp: Float = 0
     var bass: Float = 0
@@ -323,7 +340,7 @@ struct SoundSettings: Codable {
         guard let file = files[active] else { return }
         let wasPlaying = playing
         stop()
-        startFrame = AVAudioFramePosition(max(0, min(seconds * file.processingFormat.sampleRate, Double(max(0, file.length - 1)))))
+        startFrame = AVAudioFramePosition(max(0, min(seconds * file.processingFormat.sampleRate, Double(max(0, file.length - 1))))
         schedule(active, file: file, seconds: seconds)
         mixers[active].outputVolume = 1
         if wasPlaying { try play() }
