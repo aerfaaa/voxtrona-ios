@@ -261,7 +261,7 @@ struct SoundSettings: Codable {
         files = [file, nil]
         connect(0, file: file)
         connect(1, file: file)
-        startFrame = AVAudioFramePosition(max(0, min(seconds * file.processingFormat.sampleRate, Double(max(0, file.length - 1)))))
+        startFrame = AVAudioFramePosition(max(0, min(seconds * file.processingFormat.sampleRate, Double(max(0, file.length - 1))))))
         schedule(0, file: file, seconds: seconds)
         mixers[0].outputVolume = 1
         if autoplay { try play() }
