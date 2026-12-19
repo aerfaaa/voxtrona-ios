@@ -250,20 +250,126 @@ struct LibraryView: View {
     }
 }
 
+struct AlbumGroup: Identifiable {
+    let name: String
+    let artist: String
+    let songs: [Song]
+    var id: String { artist + "::" + name }
+    var artwork: Data? { songs.first(where: { $0.artwork != nil })?.artwork }
+    var year: Int { songs.map(\\.releaseYear).filter { $0 > 0 }.min() ?? 0 }
+}
+
 struct GroupBrowser: View {
     let kind: String
     let songs: [Song]
-    func key(_ song: Song) -> String {
-        switch kind { case "Albums": return song.album; case "Artists": return song.artist
-        case "Genres": return song.genre; default: return song.folder }
+
+    private var albumGroups: [AlbumGroup] {
+        let grouped = Dictionary(grouping: songs) { "\\($0.effectiveAlbumArtist.lowercased())::\\($0.album.lowercased())" }
+        return grouped.values.compactMap { group in
+            guard let first = group.first else { return nil }
+            return AlbumGroup(name: first.album, artist: first.effectiveAlbumArtist, songs: orderedTracks(group))
+        }.sorted {
+            let albumOrder = $0.name.localizedStandardCompare($1.name)
+            return albumOrder == .orderedSame
+                ? $0.artist.localizedStandardCompare($1.artist) == .orderedAscending
+                : albumOrder == .orderedAscending
+        }
     }
+
+    private func orderedTracks(_ tracks: [Song]) -> [Song] {
+        tracks.sorted {
+            let leftDisc = $0.discNumber > 0 ? $0.discNumber : 1
+            let rightDisc = $1.discNumber > 0 ? $1.discNumber : 1
+            if leftDisc != rightDisc { return leftDisc < rightDisc }
+            let leftTrack = $0.trackNumber > 0 ? $0.trackNumber : Int.max
+            let rightTrack = $1.trackNumber > 0 ? $1.trackNumber : Int.max
+            if leftTrack != rightTrack { return leftTrack < rightTrack }
+            return $0.title.localizedStandardCompare($1.title) == .orderedAscending
+        }
+    }
+
+    private func key(_ song: Song) -> String {
+        switch kind {
+        case "Artists": return song.effectiveAlbumArtist
+        case "Genres": return song.genre
+        default: return song.folder
+        }
+    }
+
     var body: some View {
-        List(Array(Set(songs.map(key))).sorted(), id: \.self) { name in
-            NavigationLink(name) {
-                let group = songs.filter { key($0) == name }
-                List(group) { SongRow(song: $0, songs: group) }.navigationTitle(name)
+        Group {
+            if kind == "Albums" {
+                List(albumGroups) { album in
+                    NavigationLink {
+                        AlbumDetailView(album: album)
+                    } label: {
+                        HStack(spacing: 12) {
+                            Artwork(data: album.artwork).frame(width: 58, height: 58)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(album.name).font(.body.weight(.medium)).lineLimit(1)
+                                Text(album.artist).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                Text(album.year > 0 ? "\\(album.year) · \\(album.songs.count) songs" : "\\(album.songs.count) songs")
+                                    .font(.caption2).foregroundStyle(.tertiary)
+                            }
+                        }
+                        .padding(.vertical, 3)
+                    }
+                }
+            } else {
+                List(Array(Set(songs.map(key))).sorted(), id: \.self) { name in
+                    NavigationLink(name) {
+                        let group = songs.filter { key($0) == name }
+                        List(group.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }) {
+                            SongRow(song: $0, songs: group)
+                        }.navigationTitle(name)
+                    }
+                }
             }
-        }.navigationTitle(kind)
+        }
+        .navigationTitle(kind)
+    }
+}
+
+struct AlbumDetailView: View {
+    @EnvironmentObject var player: Player
+    let album: AlbumGroup
+
+    var body: some View {
+        List {
+            Section {
+                VStack(spacing: 10) {
+                    Artwork(data: album.artwork)
+                        .frame(width: 210, height: 210)
+                    Text(album.name).font(.title2.bold()).multilineTextAlignment(.center)
+                    Text(album.artist).foregroundStyle(.secondary)
+                    if album.year > 0 { Text(String(album.year)).font(.caption).foregroundStyle(.tertiary) }
+                    Button {
+                        if let first = album.songs.first { player.start(first, from: album.songs) }
+                    } label: {
+                        Label("Play album", systemImage: "play.fill")
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .padding(.top, 4)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 12)
+                .listRowBackground(Color.clear)
+            }
+            Section("Tracks") {
+                ForEach(Array(album.songs.enumerated()), id: \.element.id) { index, song in
+                    HStack(spacing: 12) {
+                        Text(song.trackNumber > 0 ? String(song.trackNumber) : String(index + 1))
+                            .font(.caption.monospacedDigit())
+                            .foregroundStyle(.tertiary)
+                            .frame(width: 24, alignment: .trailing)
+                        SongRow(song: song, songs: album.songs)
+                    }
+                }
+            }
+        }
+        .listStyle(.insetGrouped)
+        .navigationTitle(album.name)
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
