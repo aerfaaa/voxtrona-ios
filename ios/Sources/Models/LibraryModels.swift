@@ -7,6 +7,9 @@ import SwiftData
     var artist: String
     var album: String
     var genre: String
+    var releaseYear: Int = 0
+    var trackNumber: Int = 0
+    var discNumber: Int = 0
     var filename: String
     var storedName: String
     var folder: String
@@ -19,12 +22,16 @@ import SwiftData
     var lyricOffset: Double = 0
 
     init(title: String, artist: String, album: String, genre: String, filename: String, storedName: String,
-         folder: String, digest: String, duration: Double, bytes: Int64, artwork: Data?) {
+         folder: String, digest: String, duration: Double, bytes: Int64, artwork: Data?,
+         releaseYear: Int = 0, trackNumber: Int = 0, discNumber: Int = 0) {
         id = UUID()
         self.title = title
         self.artist = artist
         self.album = album
         self.genre = genre
+        self.releaseYear = releaseYear
+        self.trackNumber = trackNumber
+        self.discNumber = discNumber
         self.filename = filename
         self.storedName = storedName
         self.folder = folder
