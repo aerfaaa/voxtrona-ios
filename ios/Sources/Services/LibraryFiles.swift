@@ -59,7 +59,9 @@ enum LibraryFiles {
         let artist = await string(.commonIdentifierArtist) ?? "Unknown artist"
         let album = await string(.commonIdentifierAlbumName) ?? "Unknown album"
         let genre = await string(.id3MetadataContentType) ?? "Unknown genre"
-        let releaseDate = await string(.commonIdentifierCreationDate) ?? await string(.id3MetadataYear) ?? ""
+        let commonReleaseDate = await string(.commonIdentifierCreationDate)
+        let id3ReleaseYear = await string(.id3MetadataYear)
+        let releaseDate = commonReleaseDate ?? id3ReleaseYear ?? ""
         let releaseYear = Int(releaseDate.prefix(4)) ?? 0
         func numericMetadata(_ identifier: AVMetadataIdentifier) async -> Int {
             guard let value = await string(identifier) else { return 0 }
