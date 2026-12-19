@@ -182,6 +182,20 @@ final class PlayerTests: XCTestCase {
         XCTAssertEqual(lines[0].time, 1.2, accuracy: 0.001)
         XCTAssertEqual(lines[0].text, "First")
     }
+    func testReChordInspiredEQPresetsHaveValidTenBandCurves() {
+        XCTAssertEqual(SoundSettings.frequencies.count, 10)
+        XCTAssertEqual(SoundSettings.presets["Flat"], Array(repeating: Float(0), count: 10))
+        XCTAssertTrue(SoundSettings.presets.keys.contains("Acoustic"))
+        XCTAssertTrue(SoundSettings.presets.keys.contains("Electronic"))
+        XCTAssertTrue(SoundSettings.presets.keys.contains("Late Night"))
+
+        for (name, curve) in SoundSettings.presets {
+            XCTAssertEqual(curve.count, SoundSettings.frequencies.count, "\\(name) must define one gain per EQ band")
+            XCTAssertTrue(curve.allSatisfy { $0.isFinite }, "\\(name) contains a non-finite gain")
+            XCTAssertTrue(curve.allSatisfy { (-12...12).contains($0) }, "\\(name) exceeds the supported EQ range")
+        }
+    }
+
     func testHeadroom() {
         XCTAssertLessThanOrEqual(SoundSettings.safeGain(preamp: 0, gains: [6], bass: 3, treble: 2), -11)
     }
