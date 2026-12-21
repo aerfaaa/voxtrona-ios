@@ -193,7 +193,7 @@ enum ReChordTransitionPolicy {
             if $0.1.rankScore != $1.1.rankScore { return $0.1.rankScore > $1.1.rankScore }
             return $0.0 < $1.0
         }
-        .map(\.1)
+        .map { $0.1 }
     }
 
     private static func mixOutCandidatesOf(_ analysis: ReChordTrackAnalysis, contentEnd: Double) -> [ReChordMixCandidate] {
@@ -251,7 +251,7 @@ enum ReChordTransitionPolicy {
             if $0.1.time != $1.1.time { return $0.1.time > $1.1.time }
             return $0.0 < $1.0
         }
-        .map(\.1)
+        .map { $0.1 }
     }
 
     static func resolveMixOutAnchor(
