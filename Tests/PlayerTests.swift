@@ -480,4 +480,23 @@ final class PlayerTests: XCTestCase {
         XCTAssertEqual(state.artworkProgressAt(frameNanos: 1_500_000_000), 0.375, accuracy: 0.0001)
         XCTAssertEqual(state.artworkProgressAt(frameNanos: 5_000_000_000), 0.28, accuracy: 0.0001)
     }
+
+
+    func testReChordTempoOctaveAlignmentAndStretchWindow() {
+        XCTAssertEqual(ReChordTempoPolicy.alignTempoOctave(outgoingBPM: 120, incomingBPM: 60), 120, accuracy: 0.0001)
+        XCTAssertEqual(ReChordTempoPolicy.incomingRateBetween(outgoingBPM: 120, incomingBPM: 60), 1, accuracy: 0.0001)
+        XCTAssertTrue(ReChordTempoPolicy.stretchReachable(outgoingBPM: 100, incomingBPM: 110))
+        XCTAssertFalse(ReChordTempoPolicy.stretchReachable(outgoingBPM: 100, incomingBPM: 130))
+        XCTAssertFalse(ReChordTempoPolicy.incomingRateBetween(outgoingBPM: 0, incomingBPM: 100).isFinite)
+    }
+
+    func testReChordVocalMaskScaleAndOverlapThresholds() {
+        XCTAssertEqual(ReChordTempoPolicy.heuristicVocalOnModelScale(0.3), 0.125, accuracy: 0.0001)
+        XCTAssertEqual(ReChordTempoPolicy.heuristicVocalOnModelScale(0.6), 0.25, accuracy: 0.0001)
+        XCTAssertEqual(ReChordTempoPolicy.heuristicVocalOnModelScale(1), 1, accuracy: 0.0001)
+        XCTAssertTrue(ReChordTempoPolicy.isVocalClash(outgoingActivity: 0.25, incomingActivity: 0.8))
+        XCTAssertFalse(ReChordTempoPolicy.isVocalClash(outgoingActivity: nil, incomingActivity: 0.8))
+        XCTAssertEqual(ReChordTempoPolicy.vocalOverlapAmount(outgoingActivity: 0.625, incomingActivity: 0.9), 0.5, accuracy: 0.0001)
+        XCTAssertEqual(ReChordTempoPolicy.vocalOverlapAmount(outgoingActivity: nil, incomingActivity: 0.9), 0)
+    }
 }
