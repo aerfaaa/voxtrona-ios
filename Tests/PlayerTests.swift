@@ -300,4 +300,60 @@ final class PlayerTests: XCTestCase {
         XCTAssertEqual(fetched.first?.name, "Evening")
         XCTAssertEqual(fetched.first?.songIDs, [id])
     }
+
+
+    func testReChordEqualizerLayoutAndPresetParity() {
+        XCTAssertEqual(ReChordEQLayout.manualBandsHz, [31, 55, 100, 175, 315, 560, 1_000, 1_800, 3_200, 5_600, 10_000, 16_000])
+        XCTAssertEqual(ReChordEQLayout.slots.count, 15)
+        XCTAssertEqual(ReChordEqualizerPreset.bassBoost.bandsDB,
+                       [6, 5.5, 4, 2.5, 1, 0, 0, 0, 0, 0, 0, 0])
+        XCTAssertEqual(ReChordEqualizerPreset.matching(ReChordEqualizerPreset.rock.bandsDB), .rock)
+        XCTAssertEqual(ReChordEqualizerPreset.matching(Array(repeating: 0.25, count: 12)), .custom)
+    }
+
+    func testReChordEqualizerMigrationSanitizesAndPreservesTwelveBandValues() {
+        XCTAssertEqual(ReChordEqualizer.migrateBands([]), Array(repeating: 0, count: 12))
+        let manual: [Float] = [20, -20, .nan, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+        let migrated = ReChordEqualizer.migrateBands(manual)
+        XCTAssertEqual(migrated.count, 12)
+        XCTAssertEqual(migrated[0], 12)
+        XCTAssertEqual(migrated[1], -12)
+        XCTAssertEqual(migrated[2], 0)
+        XCTAssertEqual(migrated[11], 9)
+        XCTAssertEqual(ReChordEqualizer.migrateBands([1, 2, 3]).count, 12)
+    }
+
+    func testReChordManualAndToneCurvesUseTheSameFifteenSlots() {
+        let manual = ReChordEqualizer.manualCurve(bandsDB: [6, 5, 4])
+        XCTAssertEqual(manual.gainsDB.count, 15)
+        XCTAssertEqual(manual.gainsDB[0], 6)
+        XCTAssertEqual(manual.gainsDB[1], 5)
+        XCTAssertEqual(manual.gainsDB[12], 0)
+        XCTAssertLessThanOrEqual(manual.preampDB, 0)
+
+        let warm = ReChordEqualizer.toneCurve(x: -5, y: 5, focused: false)
+        XCTAssertEqual(warm.gainsDB[12], 6, accuracy: 0.0001)
+        XCTAssertEqual(warm.gainsDB[13], 6, accuracy: 0.0001)
+        XCTAssertEqual(warm.gainsDB[14], -6, accuracy: 0.0001)
+        XCTAssertEqual(warm.qs[12], 0.5, accuracy: 0.0001)
+
+        let focused = ReChordEqualizer.toneCurve(x: 99, y: -99, focused: true)
+        XCTAssertEqual(focused.gainsDB[12], -6, accuracy: 0.0001)
+        XCTAssertEqual(focused.gainsDB[13], -6, accuracy: 0.0001)
+        XCTAssertEqual(focused.gainsDB[14], 6, accuracy: 0.0001)
+        XCTAssertEqual(focused.qs[13], 2.2, accuracy: 0.0001)
+    }
+
+    func testReChordPeakLimiterAttackReleaseAndReset() {
+        var limiter = ReChordPeakLimiter()
+        limiter.configure(sampleRate: 48_000)
+        let attack = limiter.gain(for: 2)
+        XCTAssertEqual(attack, ReChordPeakLimiter.ceiling / 2, accuracy: 0.0001)
+        let release = limiter.gain(for: 0.5)
+        XCTAssertGreaterThan(release, attack)
+        XCTAssertLessThan(release, 1)
+        limiter.reset()
+        XCTAssertEqual(limiter.gain(for: 0.5), 1, accuracy: 0.0001)
+        XCTAssertEqual(limiter.gain(for: 0), 1, accuracy: 0.0001)
+    }
 }
