@@ -162,6 +162,17 @@ final class PlayerTests: XCTestCase {
         let corrupt = try JSONDecoder().decode(PlaybackSnapshot.self, from: JSONSerialization.data(withJSONObject: object))
         XCTAssertNil(corrupt.restored(available: [song]) { _ in 30 })
     }
+    func testReChordDurationParserHandlesClockAndHumanFormats() {
+        XCTAssertEqual(ReChordLocalSorting.parseDurationSeconds("03:45"), 225)
+        XCTAssertEqual(ReChordLocalSorting.parseDurationSeconds("1:02:03"), 3723)
+        XCTAssertEqual(ReChordLocalSorting.parseDurationSeconds("2 hr 43 min"), 9780)
+        XCTAssertEqual(ReChordLocalSorting.parseDurationSeconds("45 min"), 2700)
+        XCTAssertEqual(ReChordLocalSorting.parseDurationSeconds("1h 12m"), 4320)
+        XCTAssertEqual(ReChordLocalSorting.parseDurationSeconds("90 seconds"), 90)
+        XCTAssertNil(ReChordLocalSorting.parseDurationSeconds("unknown"))
+        XCTAssertNil(ReChordLocalSorting.parseDurationSeconds(nil))
+    }
+
     func testQueueRepeatAndPrevious() {
         let a = UUID(), b = UUID()
         var queue = QueueOrder()
