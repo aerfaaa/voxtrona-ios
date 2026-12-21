@@ -173,7 +173,7 @@ enum ReChordLocalAlphabet {
         if primary != .orderedSame { return primary.rawValue }
         let tertiary = lhs.compare(rhs, options: [.numeric], range: nil, locale: compareLocale)
         if tertiary != .orderedSame { return tertiary.rawValue }
-        return left.compare(right)
+        return left.compare(right).rawValue
     }
 
     func label(_ name: String) -> String {
