@@ -144,6 +144,119 @@ enum ReChordLocalSorting {
 }
 
 
+
+
+// MARK: - ReChord LocalGroups.kt stable page identity source port
+
+/// Browse type used by ReChord's local grouping pages.
+enum ReChordLocalBrowseType: Equatable {
+    case album
+    case playlist
+    case other
+}
+
+/// Stable page identifiers shared with ReChord's LocalGroups implementation.
+/// The folder segment is the part after "local:"; the remaining name is allowed
+/// to contain colons and is therefore parsed with a three-part limit.
+enum ReChordLocalGroupIdentity {
+    static let prefix = "local:group:"
+    static let variousArtists = "Various Artists"
+
+    private enum Kind: String, CaseIterable {
+        case album
+        case artist
+        case albumArtist = "album-artist"
+        case release
+        case folder
+        case genre
+        case year
+    }
+
+    private struct Parsed {
+        let kind: Kind
+        let folderID: String
+        let name: String
+    }
+
+    static func albumPageID(folderID: String, name: String) -> String {
+        pageID(kind: .album, folderID: folderID, name: name)
+    }
+
+    static func artistPageID(folderID: String, name: String) -> String {
+        pageID(kind: .artist, folderID: folderID, name: name)
+    }
+
+    static func albumArtistPageID(folderID: String, name: String) -> String {
+        pageID(kind: .albumArtist, folderID: folderID, name: name)
+    }
+
+    static func directoryPageID(folderID: String, path: String) -> String {
+        pageID(kind: .folder, folderID: folderID, name: path)
+    }
+
+    static func genrePageID(folderID: String, name: String) -> String {
+        pageID(kind: .genre, folderID: folderID, name: name)
+    }
+
+    static func yearPageID(folderID: String, year: String) -> String {
+        pageID(kind: .year, folderID: folderID, name: year)
+    }
+
+    private static func pageID(kind: Kind, folderID: String, name: String) -> String {
+        prefix + kind.rawValue + ":" + String(folderID.hasPrefix("local:") ? folderID.dropFirst(6) : Substring(folderID)) + ":" + name
+    }
+
+    private static func parse(_ browseID: String?) -> Parsed? {
+        guard let browseID, browseID.hasPrefix(prefix) else { return nil }
+        let remainder = String(browseID.dropFirst(prefix.count))
+        let parts = remainder.components(separatedBy: ":")
+        guard parts.count >= 3,
+              let kind = Kind(rawValue: parts[0]),
+              !parts[1].isEmpty else { return nil }
+        return Parsed(kind: kind, folderID: "local:" + parts[1],
+                      name: parts.dropFirst(2).joined(separator: ":"))
+    }
+
+    static func folderOf(_ browseID: String?) -> String? {
+        parse(browseID)?.folderID
+    }
+
+    static func typeOf(_ browseID: String) -> ReChordLocalBrowseType? {
+        guard let kind = parse(browseID)?.kind else { return nil }
+        switch kind {
+        case .album, .release: return .album
+        case .folder, .genre, .year: return .playlist
+        case .artist, .albumArtist: return .other
+        }
+    }
+
+    static func isArtist(_ browseID: String?) -> Bool {
+        guard let kind = parse(browseID)?.kind else { return false }
+        return kind == .artist || kind == .albumArtist
+    }
+
+    static func isAlbumArtist(_ browseID: String?) -> Bool {
+        parse(browseID)?.kind == .albumArtist
+    }
+
+    static func isAlbum(_ browseID: String?) -> Bool {
+        guard let kind = parse(browseID)?.kind else { return false }
+        return kind == .album || kind == .release
+    }
+
+    static func isDirectory(_ browseID: String?) -> Bool {
+        parse(browseID)?.kind == .folder
+    }
+
+    static func isGenre(_ browseID: String?) -> Bool {
+        parse(browseID)?.kind == .genre
+    }
+
+    static func isYear(_ browseID: String?) -> Bool {
+        parse(browseID)?.kind == .year
+    }
+}
+
 // MARK: - ReChord LocalArtistSplitter.kt source port
 
 /// Swift translation of ReChord's
