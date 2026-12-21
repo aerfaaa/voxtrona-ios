@@ -446,4 +446,38 @@ final class PlayerTests: XCTestCase {
         XCTAssertEqual(replacement.bassSwapAt, 0.7)
         XCTAssertEqual(replacement.outgoing.title, "B")
     }
+
+
+    func testReChordAutoMixArtworkWindowPreparationAndMinimumDuration() {
+        let late = ReChordAutoMixArtworkTuning.windowAfter(swap: 10, end: 15, preparedForSeconds: 0)
+        XCTAssertEqual(late?.startSeconds ?? 0, 11.5, accuracy: 0.0001)
+        XCTAssertEqual(late?.endSeconds ?? 0, 14.1, accuracy: 0.0001)
+
+        let prepared = ReChordAutoMixArtworkTuning.windowAfter(swap: 10, end: 15, preparedForSeconds: 2)
+        XCTAssertEqual(prepared?.startSeconds ?? 0, 10.6, accuracy: 0.0001)
+        XCTAssertEqual(prepared?.endSeconds ?? 0, 13.2, accuracy: 0.0001)
+
+        let short = ReChordAutoMixArtworkTuning.windowAfter(swap: 10, end: 10.79, preparedForSeconds: 5)
+        XCTAssertNil(short)
+    }
+
+    func testReChordAutoMixRevealCurveAndProgressExtrapolation() {
+        XCTAssertEqual(ReChordAutoMixArtworkTuning.ease(0), 0, accuracy: 0.0001)
+        XCTAssertEqual(ReChordAutoMixArtworkTuning.ease(1), 1, accuracy: 0.0001)
+        XCTAssertEqual(ReChordAutoMixArtworkTuning.revealProgress(0.5), 0.5, accuracy: 0.0001)
+
+        let identity = ReChordQueueEntryIdentity(mediaID: "song", queueEntryID: "entry", occurrence: 0)
+        let state = ReChordAutoMixVisualState(
+            generation: 1,
+            outgoing: ReChordAutoMixVisualTrack(identity: identity, armedIndex: 0, artworkURL: nil),
+            incoming: ReChordAutoMixVisualTrack(identity: identity, armedIndex: 1, artworkURL: nil),
+            phase: .mixing,
+            audioSeconds: 5,
+            artworkWindow: ReChordAutoMixArtworkWindow(startSeconds: 4, endSeconds: 8),
+            artworkProgress: 0.2,
+            sampledAtNanos: 1_000_000_000
+        )
+        XCTAssertEqual(state.artworkProgressAt(frameNanos: 1_500_000_000), 0.25, accuracy: 0.0001)
+        XCTAssertEqual(state.artworkProgressAt(frameNanos: 5_000_000_000), 0.23, accuracy: 0.0001)
+    }
 }
