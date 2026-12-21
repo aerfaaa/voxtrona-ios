@@ -183,7 +183,17 @@
 		"BB2200000000000000000002" = {
 			"isa" = "PBXBuildFile";
 			"fileRef" = "BB2200000000000000000001";
-		};		"6EE11DEF86C37D544EA801FE" = {
+		};	
+		"CC3300000000000000000001" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "ios/Sources/Services/ReChordPlaylistOrder.swift";
+			"sourceTree" = "SOURCE_ROOT";
+		};
+		"CC3300000000000000000002" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "CC3300000000000000000001";
+		};	"6EE11DEF86C37D544EA801FE" = {
 			"isa" = "PBXSourcesBuildPhase";
 			"buildActionMask" = 2147483647;
 			"files" = (
@@ -202,6 +212,7 @@
 				"2585F4C6AED20AE117D8282B",
 				"AA1100000000000000000002",
 				"BB2200000000000000000002",
+				"CC3300000000000000000002",
 			);
 			"runOnlyForDeploymentPostprocessing" = 0;
 		};
@@ -660,6 +671,7 @@
 				"62B0F07D5BE1111B52F168F6",
 				"0080FFD10BD697B3DF209586",
 				"BB2200000000000000000001",
+				"CC3300000000000000000001",
 				"C38D640BDB06CE1D28466892",
 				"13C5AAA26FFFEF44BA5869F9",
 				"0C28EF0BB14C3F19C8306599",
