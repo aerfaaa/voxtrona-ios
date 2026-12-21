@@ -20,7 +20,7 @@ This ledger tracks translation of the original ReChord implementation, not featu
 |---|---|---|---|
 | `app/src/main/java/com/music/bitchord/MainActivity.kt` | Android app entry point, Compose shell, lifecycle and navigation wiring | SwiftUI app entry point and root navigation (to be mapped after UI audit) | Audited at a high level; not translated |
 | `app/src/main/java/com/music/bitchord/data/LocalSongSorting.kt` | Local song/group sorting, metadata normalization, duration parsing and deterministic tie-breakers | `ios/Sources/Services/ReChordLocalSorting.swift` | Existing Swift file predates source port; **not yet verified as a faithful translation** |
-| `app/src/main/java/com/music/bitchord/data/LocalArtistSplitter.kt` | Atomic-artist protection, collaboration delimiter parsing, suffix handling and de-duplication | New dedicated Swift source-port unit (path to be fixed when implementation begins) | Source inspected; not translated |
+| `app/src/main/java/com/music/bitchord/data/LocalArtistSplitter.kt` | Atomic-artist protection, collaboration delimiter parsing, suffix handling and de-duplication | `ios/Sources/Services/ReChordLocalSorting.swift` (`ReChordLocalArtistSplitter`) | Swift translation committed; parity tests added; CI verification pending |
 | `app/src/main/java/com/music/bitchord/data/LocalGroups.kt` | Local album/artist/genre/year/folder grouping and stable page IDs | Swift local-library grouping layer (to be mapped) | Source inspected; not translated |
 | `app/src/main/java/com/music/bitchord/data/LocalAudioMetadata.kt` | Android MediaMetadataRetriever metadata extraction and fallback | AVFoundation / AudioToolbox metadata adapter | Source inspected; platform mapping required; not translated |
 
