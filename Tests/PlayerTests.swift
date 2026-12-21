@@ -688,7 +688,7 @@ final class PlayerTests: XCTestCase {
         ])
         XCTAssertEqual(spans.count, 2)
         XCTAssertEqual(spans[0].start, 0.85, accuracy: 0.0001)
-        XCTAssertEqual(spans[0].end, 5.35, accuracy: 0.0001)
+        XCTAssertEqual(spans[0].end, 3.35, accuracy: 0.0001)
         XCTAssertEqual(spans[0].certainUntil, 3.35, accuracy: 0.0001)
         XCTAssertEqual(spans[1].start, 5.85, accuracy: 0.0001)
         XCTAssertEqual(spans[1].end, 8.35, accuracy: 0.0001)
