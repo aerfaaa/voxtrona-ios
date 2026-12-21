@@ -80,7 +80,7 @@ struct ReChordMixOutAnchor: Equatable {
     let discardedMusicSeconds: Double
 }
 
-enum ReChordTransitionTier: String, Codable {
+enum ReChordTransitionTier: String, Codable, Equatable {
     case beatmatched = "BEATMATCHED"
     case djAssisted = "DJ_ASSISTED"
     case plainCrossfade = "PLAIN_CROSSFADE"
