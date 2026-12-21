@@ -693,4 +693,130 @@ final class PlayerTests: XCTestCase {
         XCTAssertEqual(spans[1].start, 5.85, accuracy: 0.0001)
         XCTAssertEqual(spans[1].end, 8.35, accuracy: 0.0001)
     }
+
+
+    func testReChordTrackActionPolicyAndSpotifyPlaceholders() {
+        XCTAssertTrue(ReChordTrackActionPolicy.isYouTubeVideoID("abc123"))
+        XCTAssertFalse(ReChordTrackActionPolicy.isYouTubeVideoID("sp:abc"))
+        XCTAssertFalse(ReChordTrackActionPolicy.isYouTubeVideoID("local:track"))
+        XCTAssertFalse(ReChordTrackActionPolicy.isYouTubeVideoID("content://media/1"))
+        XCTAssertFalse(ReChordTrackActionPolicy.isYouTubeVideoID("smb://server/music.mp3"))
+        XCTAssertTrue(ReChordSpotifyMatch.isPending("sp:abc"))
+        XCTAssertTrue(ReChordSpotifyMatch.isMissing("sp-miss:abc"))
+        XCTAssertTrue(ReChordSpotifyMatch.isUnresolved("sp:abc"))
+
+        XCTAssertEqual(
+            ReChordTrackActionPolicy.resolveMutationTarget(
+                videoID: "abc", localURI: nil, signedIn: true, localOnlyMode: false
+            ), .youtube
+        )
+        XCTAssertEqual(
+            ReChordTrackActionPolicy.resolveMutationTarget(
+                videoID: "abc", localURI: "file://track", signedIn: false, localOnlyMode: false
+            ), .offline
+        )
+        XCTAssertEqual(
+            ReChordTrackActionPolicy.resolveMutationTarget(
+                videoID: "local:track", localURI: "file://track", signedIn: true, localOnlyMode: false
+            ), .offline
+        )
+        XCTAssertEqual(
+            ReChordTrackActionPolicy.resolveMutationTarget(
+                videoID: "sp:track", localURI: "file://track", signedIn: true, localOnlyMode: false
+            ), .none
+        )
+        XCTAssertEqual(
+            ReChordTrackActionPolicy.resolveMutationTarget(
+                videoID: "abc", localURI: "file://track", clipStartMs: 100, signedIn: true, localOnlyMode: false
+            ), .offline
+        )
+    }
+
+    func testReChordJamInviteParsingMatchesSharedContract() {
+        XCTAssertEqual(
+            ReChordJamInvite.parse(" https://bitchord.kushagrasingh.in/invite/ab12cd?source=share "),
+            "AB12CD"
+        )
+        XCTAssertEqual(
+            ReChordJamInvite.parse("HTTPS://BITCHORD.KUSHAGRASINGH.IN/invite/ab12cd#join"),
+            "AB12CD"
+        )
+        XCTAssertNil(ReChordJamInvite.parse("https://example.com/invite/AB12CD"))
+        XCTAssertNil(ReChordJamInvite.parse("https://bitchord.kushagrasingh.in/invite/ABCDE"))
+        XCTAssertNil(ReChordJamInvite.parse("https://bitchord.kushagrasingh.in/invite/ABC12/"))
+        XCTAssertEqual(ReChordJamInvite.url(code: "ab12cd"), "https://bitchord.kushagrasingh.in/invite/AB12CD")
+    }
+
+    func testReChordServerClockChoosesLowestRecentRoundTrip() {
+        var now: Int64 = 10_000
+        let clock = ReChordServerClock(localNowMs: { now })
+        XCTAssertFalse(clock.synced)
+        XCTAssertNil(clock.serverNowMs())
+
+        clock.record(sentAtLocalMs: 1_000, serverMs: 5_100, receivedAtLocalMs: 1_200)
+        XCTAssertEqual(clock.offsetMs, 4_000)
+        XCTAssertEqual(clock.roundTripMs, 200)
+        XCTAssertEqual(clock.serverNowMs(), 14_000)
+
+        clock.record(sentAtLocalMs: 1_300, serverMs: 5_550, receivedAtLocalMs: 1_400)
+        XCTAssertEqual(clock.offsetMs, 4_250)
+        XCTAssertEqual(clock.roundTripMs, 100)
+
+        // An expired low-latency sample must not win over a current sample.
+        clock.record(sentAtLocalMs: 200_000, serverMs: 205_050, receivedAtLocalMs: 200_100)
+        XCTAssertEqual(clock.offsetMs, 5_000)
+        XCTAssertEqual(clock.roundTripMs, 100)
+        now = 20_000
+        XCTAssertEqual(clock.serverNowMs(), 25_000)
+
+        clock.reset()
+        XCTAssertFalse(clock.synced)
+        XCTAssertEqual(clock.roundTripMs, 0)
+    }
+
+    func testReChordPartyQueueReadingPrefersCurrentDuplicate() {
+        let repeated = ReChordPartyTrack(videoId: "same")
+        let queue = ReChordPartyQueue(seq: 7, index: 2, items: [
+            .init(videoId: "old"), repeated, .init(videoId: "same"), .init(videoId: "next")
+        ])
+        let playback = ReChordPartyPlayback(queueSeq: 7, queueIndex: 2)
+        XCTAssertEqual(ReChordPartyQueueReading.indexOf(queue: queue, playback: playback, videoID: "same"), 2)
+        XCTAssertEqual(
+            ReChordPartyQueueReading.upcomingAfter(queue: queue, playback: playback, videoID: "same").map(\.videoId),
+            ["next"]
+        )
+        XCTAssertEqual(ReChordPartyQueueReading.indexOf(queue: queue, playback: playback, videoID: "missing"), -1)
+        XCTAssertEqual(ReChordPartyQueueReading.upcomingAfter(queue: queue, playback: playback, videoID: nil), [])
+    }
+
+    func testReChordPartyWireModelsUseServerFieldNames() throws {
+        let original = ReChordPartyPlayback(
+            seq: 3, track: .init(videoId: "v1", title: "Song"),
+            queueSeq: 2, queueLength: 4, queueIndex: 1,
+            isPlaying: true, positionMs: 500, anchorMs: 1_000,
+            effectivePositionMs: 750, updatedBy: "member", startedBy: "member",
+            startedByName: "Listener", autoplayEnabled: true, updatedAtMs: 2_000
+        )
+        let data = try JSONEncoder().encode(original)
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertEqual(json["queueIndex"] as? Int, 1)
+        XCTAssertEqual(json["isPlaying"] as? Bool, true)
+        XCTAssertNil(json["queue_index"])
+        let decoded = try JSONDecoder().decode(ReChordPartyPlayback.self, from: data)
+        XCTAssertEqual(decoded, original)
+
+        let apiError = try JSONDecoder().decode(
+            ReChordAPIError.self,
+            from: Data("{\"error\":\"not_found\",\"message\":\"missing\"}".utf8)
+        )
+        XCTAssertEqual(apiError.code, "not_found")
+    }
+
+    func testReChordAutomixPerformanceModeBudgets() {
+        XCTAssertEqual(ReChordAutomixPerformanceMode.efficient.inferenceThreads, 1)
+        XCTAssertTrue(ReChordAutomixPerformanceMode.efficient.yieldsToPlayback)
+        XCTAssertEqual(ReChordAutomixPerformanceMode.balanced.inferenceThreads, 2)
+        XCTAssertFalse(ReChordAutomixPerformanceMode.balanced.yieldsToPlayback)
+        XCTAssertEqual(ReChordAutomixPerformanceMode.performance.inferenceThreads, 4)
+    }
 }
