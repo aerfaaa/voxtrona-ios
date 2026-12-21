@@ -49,10 +49,10 @@ enum ReChordTrackActionPolicy {
         signedIn: Bool,
         localOnlyMode: Bool
     ) -> ReChordTrackMutationTarget {
-        if videoID.isEmpty || ReChordSpotifyMatch.isUnresolved(videoID) {
+        if videoID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || ReChordSpotifyMatch.isUnresolved(videoID) {
             return .none
         }
-        let hasLocalCopy = !(localURI ?? "").isEmpty
+        let hasLocalCopy = !(localURI ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         if isNonYouTubeTrack(videoID: videoID, clipStartMs: clipStartMs, clipEndMs: clipEndMs) {
             return hasLocalCopy ? .offline : .none
         }
