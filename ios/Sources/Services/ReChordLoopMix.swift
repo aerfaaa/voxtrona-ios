@@ -1,3 +1,11 @@
+/*
+ * Translated from ReChord's shared/playback/smart/LoopMix.kt.
+ * ReChord's source identifies this implementation as an AGPL-3.0-or-later
+ * adaptation of the web player's LoopMix, combined into ReChord under GPL-3.0-or-later.
+ * This derivative file remains subject to AGPL-3.0-or-later under section 13.
+ * Copyright (C) 2026 Kushagra Singh. Distributed WITHOUT ANY WARRANTY.
+ */
+
 import Foundation
 
 /// ReChord's beat-locked loop-transition planner. This is a pure planning model;
