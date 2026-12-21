@@ -264,7 +264,7 @@ struct GroupBrowser: View {
     let songs: [Song]
 
     private var albumGroups: [AlbumGroup] {
-        let grouped = Dictionary(grouping: songs) { "\\($0.effectiveAlbumArtist.lowercased())::\\($0.album.lowercased())" }
+        let grouped = Dictionary(grouping: songs) { "\($0.effectiveAlbumArtist.lowercased())::\($0.album.lowercased())" }
         return grouped.values.compactMap { group in
             guard let first = group.first else { return nil }
             return AlbumGroup(name: first.album, artist: first.effectiveAlbumArtist, songs: orderedTracks(group))
@@ -308,7 +308,7 @@ struct GroupBrowser: View {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(album.name).font(.body.weight(.medium)).lineLimit(1)
                                 Text(album.artist).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                                Text(album.year > 0 ? "\\(album.year) · \\(album.songs.count) songs" : "\\(album.songs.count) songs")
+                                Text(album.year > 0 ? "\(album.year) · \(album.songs.count) songs" : "\(album.songs.count) songs")
                                     .font(.caption2).foregroundStyle(.tertiary)
                             }
                         }
