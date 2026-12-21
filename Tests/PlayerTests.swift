@@ -602,4 +602,18 @@ final class PlayerTests: XCTestCase {
         )
         XCTAssertEqual(ReChordTransitionPolicy.audibleSecondsBetween(outgoing, start: 0, end: 3) ?? -1, 4, accuracy: 0.0001)
     }
+
+
+    func testReChordAutomixAnalysisSourceRequiresCanonicalCacheKey() {
+        XCTAssertTrue(ReChordAutomixAnalysisSource.isCanonicalYouTubeRendition(videoID: nil, cacheKey: "any-cache"))
+        XCTAssertTrue(ReChordAutomixAnalysisSource.isCanonicalYouTubeRendition(videoID: "video", cacheKey: "video"))
+        XCTAssertFalse(ReChordAutomixAnalysisSource.isCanonicalYouTubeRendition(videoID: "video", cacheKey: "video#alt"))
+        XCTAssertEqual(
+            ReChordAutomixAnalysisSource.opusURI(videoID: "abc123"),
+            "bitchord://watch?v=abc123&automix_opus=1"
+        )
+        XCTAssertTrue(ReChordAutomixAnalysisSource.requestsYouTubeOpus(marker: "1"))
+        XCTAssertFalse(ReChordAutomixAnalysisSource.requestsYouTubeOpus(marker: "true"))
+        XCTAssertFalse(ReChordAutomixAnalysisSource.requestsYouTubeOpus(marker: nil))
+    }
 }
