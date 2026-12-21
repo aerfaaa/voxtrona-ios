@@ -359,7 +359,12 @@ enum ReChordLoopMix {
     }
 
     static func sungSpans(_ lines: [Line]) -> [Span] {
-        let sorted = lines.sorted { $0.timeMs < $1.timeMs }
+        let sorted = lines.enumerated().sorted {
+            if $0.element.timeMs != $1.element.timeMs {
+                return $0.element.timeMs < $1.element.timeMs
+            }
+            return $0.offset < $1.offset
+        }.map { $0.element }
         var spans: [Span] = []
         for (index, line) in sorted.enumerated() {
             if line.blank { continue }
