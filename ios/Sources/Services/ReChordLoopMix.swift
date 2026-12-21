@@ -138,7 +138,7 @@ enum ReChordLoopMix {
         let outFirst = max(earliestOutgoingSeconds, outgoingDuration - outSearchSeconds)
         guard let outPick = firstClean(
             candidates: { bars in
-                loopsBetween(side: outgoing.tailBeats, grid: outGrid, from: outFirst, to: outEnd, bars: bars).reversed()
+                Array(loopsBetween(side: outgoing.tailBeats, grid: outGrid, from: outFirst, to: outEnd, bars: bars).reversed())
             },
             analysis: outgoing, sung: sungOutgoing, beatSeconds: outGrid.beatSeconds, count: &outCount
         ) else {
@@ -444,7 +444,7 @@ enum ReChordLoopMix {
         }
     }
 
-    enum Side { case outgoing, incoming }
+    enum Side: Equatable { case outgoing, incoming }
 
     static func positionAt(clock: Clock, side: Side, time: Double) -> Double? {
         let plan = clock.plan
