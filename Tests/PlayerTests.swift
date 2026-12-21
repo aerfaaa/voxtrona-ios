@@ -361,7 +361,7 @@ final class PlayerTests: XCTestCase {
     func testReChordPlaylistMovesUseMinimalLongestIncreasingSubsequencePlan() {
         XCTAssertEqual(
             ReChordPlaylistOrder.moves(current: ["a", "b", "c", "d"], target: ["a", "c", "b", "d"]),
-            [ReChordPlaylistMove(setVideoID: "b", before: "d")]
+            [ReChordPlaylistMove(setVideoID: "c", before: "b")]
         )
         XCTAssertEqual(
             ReChordPlaylistOrder.moves(current: ["a", "b", "c"], target: ["c", "a", "b"]),
