@@ -120,7 +120,7 @@ struct QueueOrder: Codable, Equatable {
     mutating func clearUpcoming() { removeUpcoming(Set(upcoming.map(\.id))) }
     mutating func removeSong(_ songID: UUID) {
         guard let current, current.songID != songID else { return }
-        entries.removeAll { $0.songID != songID }
+        entries.removeAll { $0.songID == songID }
         index = entries.firstIndex { $0.id == current.id } ?? 0
     }
     mutating func reorderUpcoming(_ transform: ([QueueEntry]) -> [QueueEntry]) {
