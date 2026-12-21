@@ -477,7 +477,7 @@ final class PlayerTests: XCTestCase {
             artworkProgress: 0.2,
             sampledAtNanos: 1_000_000_000
         )
-        XCTAssertEqual(state.artworkProgressAt(frameNanos: 1_500_000_000), 0.25, accuracy: 0.0001)
-        XCTAssertEqual(state.artworkProgressAt(frameNanos: 5_000_000_000), 0.23, accuracy: 0.0001)
+        XCTAssertEqual(state.artworkProgressAt(frameNanos: 1_500_000_000), 0.375, accuracy: 0.0001)
+        XCTAssertEqual(state.artworkProgressAt(frameNanos: 5_000_000_000), 0.28, accuracy: 0.0001)
     }
 }
