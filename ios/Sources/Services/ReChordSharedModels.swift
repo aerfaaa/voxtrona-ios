@@ -1,7 +1,7 @@
 import Foundation
 
 /// Shared ReChord queue tier values.
-enum ReChordQueueTier: String, Codable, CaseIterable {
+enum ReChordQueueTier: String, Codable, CaseIterable, Equatable {
     case userQueue = "USER_QUEUE"
     case context = "CONTEXT"
     case appendQueue = "APPEND_QUEUE"
