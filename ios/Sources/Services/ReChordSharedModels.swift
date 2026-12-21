@@ -45,7 +45,7 @@ struct ReChordVersionTimeMap: Equatable, Codable {
                 }
                 return $0.offset < $1.offset
             }
-            .map(\.element)
+            .map { $0.element }
     }
 
     func map(positionMs: Int64) -> Int64 {
