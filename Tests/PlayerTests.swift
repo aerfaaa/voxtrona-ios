@@ -356,4 +356,23 @@ final class PlayerTests: XCTestCase {
         XCTAssertEqual(limiter.gain(for: 0.5), 1, accuracy: 0.0001)
         XCTAssertEqual(limiter.gain(for: 0), 1, accuracy: 0.0001)
     }
+
+
+    func testReChordPlaylistMovesUseMinimalLongestIncreasingSubsequencePlan() {
+        XCTAssertEqual(
+            ReChordPlaylistOrder.moves(current: ["a", "b", "c", "d"], target: ["a", "c", "b", "d"]),
+            [ReChordPlaylistMove(setVideoID: "b", before: "d")]
+        )
+        XCTAssertEqual(
+            ReChordPlaylistOrder.moves(current: ["a", "b", "c"], target: ["c", "a", "b"]),
+            [ReChordPlaylistMove(setVideoID: "c", before: "a")]
+        )
+        XCTAssertEqual(ReChordPlaylistOrder.moves(current: ["a", "b"], target: ["a", "b"]), [])
+    }
+
+    func testReChordPlaylistMovesRejectChangedOrDuplicateEntrySets() {
+        XCTAssertEqual(ReChordPlaylistOrder.moves(current: ["a", "b"], target: ["a", "c"]), [])
+        XCTAssertEqual(ReChordPlaylistOrder.moves(current: ["a", "b"], target: ["a"]), [])
+        XCTAssertEqual(ReChordPlaylistOrder.moves(current: ["a", "a"], target: ["a", "a"]), [])
+    }
 }
