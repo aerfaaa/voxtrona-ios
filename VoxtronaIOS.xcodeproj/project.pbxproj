@@ -321,6 +321,7 @@
 				"NNNN00000000000000000002",
 				"OOOO00000000000000000002",
 				"PPPP00000000000000000002",
+				"QQQQ00000000000000000002",
 			);
 			"runOnlyForDeploymentPostprocessing" = 0;
 		};
@@ -802,6 +803,7 @@
 				"NNNN00000000000000000001",
 				"OOOO00000000000000000001",
 				"PPPP00000000000000000001",
+				"QQQQ00000000000000000001",
 			);
 			"sourceTree" = "<group>";
 		};
@@ -945,6 +947,16 @@
 		"PPPP00000000000000000002" = {
 			"isa" = "PBXBuildFile";
 			"fileRef" = "PPPP00000000000000000001";
+		};
+		"QQQQ00000000000000000001" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "ios/Sources/Services/ReChordTopPicks.swift";
+			"sourceTree" = "SOURCE_ROOT";
+		};
+		"QQQQ00000000000000000002" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "QQQQ00000000000000000001";
 		};
 	};
 	"rootObject" = "98F54143AB4E86B28C3AFEE0";
