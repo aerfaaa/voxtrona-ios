@@ -36,6 +36,7 @@ This ledger tracks translation of the original ReChord implementation, not featu
 | `shared/src/commonMain/kotlin/com/music/bitchord/playback/smart/TransitionPolicy.kt` | Confidence-aware transition tiers, vocal overlap, mix-in/out ranking and content-end selection | `ios/Sources/Services/ReChordTransitionPolicy.swift` | Policy algorithms translated; parity tests added; latest CI verification pending |
 | `shared/src/commonMain/kotlin/com/music/bitchord/playback/smart/AutomixAnalysisSource.kt` | Pin analysis to canonical YouTube Opus rendition | `ios/Sources/Services/ReChordAnalysisSupport.swift` | URI/cache-key rules translated; parity tests added; latest CI verification pending |
 
+| `shared/src/commonMain/kotlin/com/music/bitchord/playback/smart/LoopMix.kt` | Beat-locked loop selection, lyric/vocal cleanliness checks, beat clock and deck position mapping | `ios/Sources/Services/ReChordLoopMix.swift` | Planner, loop scoring, lyrics spans, mask coverage and clock translated; parity tests added; latest CI verification pending. Upstream AGPL-3.0-or-later notice preserved |
 ## Completion criteria
 
 A row can move to **Translated and verified** only when:
