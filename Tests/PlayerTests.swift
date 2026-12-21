@@ -588,7 +588,7 @@ final class PlayerTests: XCTestCase {
             vocalActivityMask: [0.8, 0.1, 0.8, 0.8]
         )
         XCTAssertEqual(
-            ReChordTransitionPolicy.vocalActivityBetween(outgoing, start: 0, end: 1),
+            ReChordTransitionPolicy.vocalActivityBetween(outgoing, start: 0, end: 1) ?? -1,
             0.8,
             accuracy: 0.0001
         )
@@ -596,10 +596,10 @@ final class PlayerTests: XCTestCase {
             ReChordTransitionPolicy.simultaneousVocalFraction(
                 outgoing: outgoing, incoming: incoming,
                 outStart: 0, outEnd: 3, inStart: 0, rate: 1
-            ),
+            ) ?? -1,
             0.5,
             accuracy: 0.0001
         )
-        XCTAssertEqual(ReChordTransitionPolicy.audibleSecondsBetween(outgoing, start: 0, end: 3), 4, accuracy: 0.0001)
+        XCTAssertEqual(ReChordTransitionPolicy.audibleSecondsBetween(outgoing, start: 0, end: 3) ?? -1, 4, accuracy: 0.0001)
     }
 }
