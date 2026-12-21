@@ -499,4 +499,107 @@ final class PlayerTests: XCTestCase {
         XCTAssertEqual(ReChordTempoPolicy.vocalOverlapAmount(outgoingActivity: 0.625, incomingActivity: 0.9), 0.5, accuracy: 0.0001)
         XCTAssertEqual(ReChordTempoPolicy.vocalOverlapAmount(outgoingActivity: nil, incomingActivity: 0.9), 0)
     }
+
+
+    func testReChordTrackAnalysisUsabilityAndRMSConversions() {
+        var analysis = ReChordTrackAnalysis(status: ReChordTrackAnalysis.statusReady, bpm: 120)
+        XCTAssertTrue(analysis.isUsable)
+        analysis.bpm = 0
+        XCTAssertFalse(analysis.isUsable)
+        analysis.status = "pending"
+        analysis.bpm = 120
+        XCTAssertFalse(analysis.isUsable)
+        XCTAssertEqual(ReChordTrackAnalysis.levelFromRMS(0), 0)
+        XCTAssertEqual(ReChordTrackAnalysis.levelFromRMS(1), 1, accuracy: 0.0001)
+        XCTAssertEqual(ReChordTrackAnalysis.rmsFromLevel(1), 1, accuracy: 0.0001)
+        XCTAssertEqual(ReChordTrackAnalysis.rmsFromLevel(0), 0)
+    }
+
+    func testReChordTransitionPolicyConfidenceAndTempoTiers() {
+        let confident = ReChordTrackAnalysis(bpm: 120, beatConfidence: 0.8)
+        let sameTempo = ReChordTrackAnalysis(bpm: 120, beatConfidence: 0.9)
+        XCTAssertEqual(
+            ReChordTransitionPolicy.assessTransitionTier(outgoing: confident, incoming: sameTempo).tier,
+            .beatmatched
+        )
+
+        let distant = ReChordTrackAnalysis(bpm: 150, beatConfidence: 0.9)
+        let assisted = ReChordTransitionPolicy.assessTransitionTier(outgoing: confident, incoming: distant)
+        XCTAssertEqual(assisted.tier, .djAssisted)
+        XCTAssertEqual(assisted.reasons, ["tempo-distance"])
+
+        let uncertain = ReChordTrackAnalysis(bpm: 120, beatConfidence: 0.1)
+        XCTAssertEqual(
+            ReChordTransitionPolicy.assessTransitionTier(outgoing: uncertain, incoming: uncertain).tier,
+            .plainCrossfade
+        )
+    }
+
+    func testReChordTransitionPolicyRanksMixInAndMixOutCandidates() {
+        let analysis = ReChordTrackAnalysis(
+            duration: 40,
+            bpm: 120,
+            beatInterval: 0.5,
+            downbeats: [4.1],
+            audibleStartTime: 1,
+            contentEndTime: 40,
+            mixInCandidates: [
+                ReChordMixCandidate(time: 4, score: 0.8, type: "main_drop"),
+                ReChordMixCandidate(time: 2, score: 0.8, type: "pickup")
+            ],
+            energyCurve: [
+                ReChordEnergySample(time: 0, energy: 0),
+                ReChordEnergySample(time: 10, energy: 1),
+                ReChordEnergySample(time: 20, energy: 1),
+                ReChordEnergySample(time: 30, energy: 0),
+                ReChordEnergySample(time: 40, energy: 0)
+            ],
+            mixOutCandidates: [
+                ReChordMixCandidate(time: 10, score: 0.95, type: "energy_cliff"),
+                ReChordMixCandidate(time: 20, score: 0.9, type: "outro_start")
+            ]
+        )
+        let mixIns = ReChordTransitionPolicy.rankMixInCandidates(analysis)
+        XCTAssertEqual(mixIns.first?.time, 4)
+        let mixOuts = ReChordTransitionPolicy.rankMixOutCandidates(analysis)
+        XCTAssertTrue(mixOuts.contains(where: { $0.time == 20 }))
+        XCTAssertFalse(mixOuts.contains(where: { $0.time == 10 }))
+        let anchor = ReChordTransitionPolicy.resolveMixOutAnchor(analysis)
+        XCTAssertEqual(anchor.time, 20)
+    }
+
+    func testReChordTransitionPolicyMeasuresVocalAndAudibleRegions() {
+        let outgoing = ReChordTrackAnalysis(
+            energyCurve: [
+                ReChordEnergySample(time: 0, energy: 1),
+                ReChordEnergySample(time: 1, energy: 1),
+                ReChordEnergySample(time: 2, energy: 1),
+                ReChordEnergySample(time: 3, energy: 1)
+            ],
+            vocalActivityMask: [0.8, 0.8, 0.1, 0.8]
+        )
+        let incoming = ReChordTrackAnalysis(
+            energyCurve: [
+                ReChordEnergySample(time: 0, energy: 1),
+                ReChordEnergySample(time: 1, energy: 1),
+                ReChordEnergySample(time: 2, energy: 1),
+                ReChordEnergySample(time: 3, energy: 1)
+            ],
+            vocalActivityMask: [0.8, 0.1, 0.8, 0.8]
+        )
+        XCTAssertEqual(
+            ReChordTransitionPolicy.vocalActivityBetween(outgoing, start: 0, end: 1),
+            0.8,
+            accuracy: 0.0001
+        )
+        XCTAssertEqual(
+            ReChordTransitionPolicy.simultaneousVocalFraction(
+                outgoing: outgoing, incoming: incoming,
+                outStart: 0, outEnd: 3, inStart: 0, rate: 1
+            ),
+            0.5,
+            accuracy: 0.0001
+        )
+        XCTAssertEqual(ReChordTransitionPolicy.audibleSecondsBetween(outgoing, start: 0, end: 3), 4, accuracy: 0.0001)
+    }
 }
