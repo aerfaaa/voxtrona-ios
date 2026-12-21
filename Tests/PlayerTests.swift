@@ -192,7 +192,8 @@ final class PlayerTests: XCTestCase {
         XCTAssertEqual(ReChordLocalArtistSplitter.split(nil), [])
         XCTAssertEqual(ReChordLocalArtistSplitter.split("   "), [])
     }
-\n    func testReChordDurationParserHandlesClockAndHumanFormats() {
+
+    func testReChordDurationParserHandlesClockAndHumanFormats() {
         XCTAssertEqual(ReChordLocalSorting.parseDurationSeconds("03:45"), 225)
         XCTAssertEqual(ReChordLocalSorting.parseDurationSeconds("1:02:03"), 3723)
         XCTAssertEqual(ReChordLocalSorting.parseDurationSeconds("2 hr 43 min"), 9780)
