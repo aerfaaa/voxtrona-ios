@@ -86,7 +86,7 @@ import SwiftData
 struct QueueEntry: Codable, Identifiable, Equatable {
     let id: UUID
     let songID: UUID
-    init(songID: UUID) { id = UUID(); songID = songID }
+    init(songID: UUID) { id = UUID(); self.songID = songID }
 }
 
 struct QueueOrder: Codable, Equatable {
