@@ -1,33 +1,39 @@
-# Auralis for iOS
+# ReChord for iOS — port in progress
 
-An independent, local-file music player in Swift and SwiftUI. The repository retains its original name. The app uses original generated icons and does not include Voxtrona source, artwork or branding.
+This branch is being converted into a native Swift/SwiftUI port of the open-source Android application [ReChord](https://github.com/dabestakoh/ReChord).
 
-## Build
+The original Android Kotlin implementation is the source of truth. The work is a source-to-source port, not a visual recreation or a separately designed music player. Android-specific services, storage access, UI, playback and networking must be replaced with iOS implementations while preserving ReChord's behaviour where Apple's platform permits it.
 
-Use a Mac with Xcode 16 or later and an installed iOS SDK. The deployment target is iOS 17. Apple Translation and headphone head tracking require newer OS versions and compatible devices.
+## Current state
 
-1. Open `VoxtronaIOS.xcodeproj` in Xcode.
-2. Select the shared `VoxtronaIOS` scheme and an installed iPhone simulator.
-3. Build and run. Import music through the Files picker in Listen or Library.
-4. For an iPhone, select your development team for the app and widget targets, use unique bundle IDs and an app group registered to that team, and enable Developer Mode on the phone. Update the group identifier in `Player.swift`, `AuralisWidget.swift` and the generator if you change it.
-5. Enable App Groups and Head Pose for the app as supported by your provisioning profile. If Head Pose is unavailable, remove its entitlement from `ios/Auralis.entitlements` and keep head tracking off. Spatial positioning can still be tested without head tracking.
+**This is not a complete or installable ReChord iOS app yet.**
 
-The project is checked in. To regenerate after adding or removing Swift files, run `python3 Tools/generate_project.py` from the repository root. The generator also writes original icons, plists and entitlement files. Keep custom signing settings outside the generator or reapply them afterward.
+The repository still contains legacy Auralis/Voxtrona-era SwiftUI app code. That code is not considered ReChord functionality and is being treated as a temporary scaffold until the corresponding ReChord features are translated and integrated.
 
-## Tests
+Source translations currently added on this branch include:
 
-In Xcode use Product → Test, or list available destinations and select an installed simulator.
+- ReChord local artist splitting and partial local grouping rules.
+- Shared playlist reorder planning.
+- 12-band equalizer curves, presets, legacy band migration and peak limiter.
+- Queue tier and entry identity models.
+- Version-to-version playhead time mapping.
+- Automix analysis states and visual artwork timing.
+- Offline track-analysis models and confidence-aware transition policy.
+- Beat-locked loop-mix planning, lyric/vocal cleanliness checks and its beat clock.
+- Canonical YouTube Opus analysis-source selection.
 
-```sh
-xcodebuild -list -project VoxtronaIOS.xcodeproj
-xcodebuild -showdestinations -project VoxtronaIOS.xcodeproj -scheme VoxtronaIOS
-xcodebuild -project VoxtronaIOS.xcodeproj -scheme VoxtronaIOS -destination 'platform=iOS Simulator,name=iPhone 16' test
-```
+The source-to-iOS ledger records what has and has not been translated: [docs/source-port-ledger.md](docs/source-port-ledger.md).
 
-Replace the example destination with one listed by Xcode. Test audio routing, background playback, interruption recovery, crossfade, signing, widgets and head tracking on a physical iPhone.
+## Build and verification
 
-## Status
+Builds and tests are run through the macOS GitHub Actions workflow in [.github/workflows/swift.yml](.github/workflows/swift.yml), because the development environment used for the port does not have Xcode or the iOS SDK installed.
 
-The Windows development host has no Xcode, Apple SDK or simulator. Swift syntax was checked with a parser and the project files were structurally checked. The app and tests have **not** been compiled or run with Apple tools. See [feature coverage](docs/feature-coverage.md) for implementation limits and [architecture](docs/architecture.md) for the design.
+A successful build only verifies the Swift code included in that run. It does not establish full ReChord feature parity or prove that the app is ready for an iPhone.
 
-Audio is copied into the app's Application Support directory on import. Backups contain metadata, playlists, favourites, settings and listening history. Import the audio files on the destination device before restoring to reconnect playlists by file hash.
+## Platform boundaries
+
+The iOS version must use iOS-native equivalents for Android-only functionality, including user-granted file access, background audio, media controls, audio routing and widgets. Features that iOS does not expose to third-party apps will be documented as platform limitations rather than silently replaced with different behaviour.
+
+## Licensing
+
+The original ReChord project is GPL-3.0-or-later. Some shared Automix sources explicitly retain AGPL-3.0-or-later obligations from Orchard; their notices are preserved in the corresponding translated Swift files. Review the upstream licences and comply with their terms before redistributing a build.
