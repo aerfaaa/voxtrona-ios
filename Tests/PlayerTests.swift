@@ -163,6 +163,35 @@ final class PlayerTests: XCTestCase {
         XCTAssertNil(corrupt.restored(available: [song]) { _ in 30 })
     }
 
+
+    func testReChordLocalGroupPageIDsRoundTripNamesWithColons() {
+        let album = ReChordLocalGroupIdentity.albumPageID(folderID: "local:all", name: "Live: 1998")
+        XCTAssertEqual(album, "local:group:album:all:Live: 1998")
+        XCTAssertEqual(ReChordLocalGroupIdentity.folderOf(album), "local:all")
+        XCTAssertEqual(ReChordLocalGroupIdentity.typeOf(album), .album)
+        XCTAssertTrue(ReChordLocalGroupIdentity.isAlbum(album))
+
+        let directory = ReChordLocalGroupIdentity.directoryPageID(folderID: "local:downloads", path: "/Music/Live: Sets")
+        XCTAssertEqual(ReChordLocalGroupIdentity.folderOf(directory), "local:downloads")
+        XCTAssertTrue(ReChordLocalGroupIdentity.isDirectory(directory))
+    }
+
+    func testReChordLocalGroupPageKindsMatchSourceBrowseTypes() {
+        let artist = ReChordLocalGroupIdentity.artistPageID(folderID: "local:all", name: "Artist")
+        let albumArtist = ReChordLocalGroupIdentity.albumArtistPageID(folderID: "local:all", name: "Various Artists")
+        let genre = ReChordLocalGroupIdentity.genrePageID(folderID: "local:all", name: "Rock")
+        let year = ReChordLocalGroupIdentity.yearPageID(folderID: "local:all", name: "2024")
+
+        XCTAssertEqual(ReChordLocalGroupIdentity.typeOf(artist), .other)
+        XCTAssertTrue(ReChordLocalGroupIdentity.isArtist(artist))
+        XCTAssertTrue(ReChordLocalGroupIdentity.isAlbumArtist(albumArtist))
+        XCTAssertEqual(ReChordLocalGroupIdentity.typeOf(genre), .playlist)
+        XCTAssertTrue(ReChordLocalGroupIdentity.isGenre(genre))
+        XCTAssertTrue(ReChordLocalGroupIdentity.isYear(year))
+        XCTAssertNil(ReChordLocalGroupIdentity.typeOf("local:group:unknown:all:name"))
+        XCTAssertNil(ReChordLocalGroupIdentity.folderOf("local:group:album::name"))
+    }
+
     func testReChordArtistSplitterPreservesAtomicArtistNames() {
         XCTAssertEqual(ReChordLocalArtistSplitter.split("Tyler, The Creator"), ["Tyler, The Creator"])
         XCTAssertEqual(ReChordLocalArtistSplitter.split("Earth, Wind & Fire"), ["Earth, Wind & Fire"])
