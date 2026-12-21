@@ -171,7 +171,7 @@ enum ReChordTransitionPolicy {
         let beatInterval = orZero(analysis.beatInterval)
         let beatSeconds = beatInterval > 0 ? beatInterval : (orZero(analysis.bpm) > 0 ? 60 / analysis.bpm : 0.5)
         let audibleStart = audibleStartOf(analysis)
-        return candidates.map { candidate in
+        return candidates.enumerated().map { offset, candidate in
             var rankScore = orZero(candidate.score) + (mixInTypeWeight[candidate.type] ?? 0)
             if nearestValue(analysis.downbeats, target: candidate.time, tolerance: beatSeconds / 2) != nil {
                 rankScore += 0.1
@@ -184,11 +184,16 @@ enum ReChordTransitionPolicy {
             ) {
                 rankScore += (0.5 - vocal) * 0.4
             }
-            return ReChordRankedMixCandidate(
+            return (offset, ReChordRankedMixCandidate(
                 time: candidate.time, score: orZero(candidate.score),
                 type: candidate.type, rankScore: rankScore
-            )
-        }.sorted { $0.rankScore > $1.rankScore }
+            ))
+        }
+        .sorted {
+            if $0.1.rankScore != $1.1.rankScore { return $0.1.rankScore > $1.1.rankScore }
+            return $0.0 < $1.0
+        }
+        .map(\.1)
     }
 
     private static func mixOutCandidatesOf(_ analysis: ReChordTrackAnalysis, contentEnd: Double) -> [ReChordMixCandidate] {
@@ -229,22 +234,24 @@ enum ReChordTransitionPolicy {
     ) -> [ReChordRankedMixCandidate] {
         let end = resolveContentEnd(analysis, contentEnd: contentEnd, duration: duration)
         guard end > 0 else { return [] }
-        return mixOutCandidatesOf(analysis, contentEnd: end).map { candidate in
+        return mixOutCandidatesOf(analysis, contentEnd: end).enumerated().map { offset, candidate in
             let measured = audibleSecondsBetween(analysis, start: candidate.time, end: end)
-            return ReChordRankedMixCandidate(
+            return (offset, ReChordRankedMixCandidate(
                 time: candidate.time,
                 score: candidate.score,
                 type: candidate.type,
                 rankScore: candidate.score + (mixOutTypeScore[candidate.type] ?? 0),
                 discardedMusicSeconds: measured ?? max(0, end - candidate.time),
                 measured: measured != nil
-            )
+            ))
         }
-        .filter { $0.discardedMusicSeconds <= maxDiscardedMusicSeconds }
+        .filter { $0.1.discardedMusicSeconds <= maxDiscardedMusicSeconds }
         .sorted {
-            if $0.rankScore != $1.rankScore { return $0.rankScore > $1.rankScore }
-            return $0.time > $1.time
+            if $0.1.rankScore != $1.1.rankScore { return $0.1.rankScore > $1.1.rankScore }
+            if $0.1.time != $1.1.time { return $0.1.time > $1.1.time }
+            return $0.0 < $1.0
         }
+        .map(\.1)
     }
 
     static func resolveMixOutAnchor(
