@@ -1,3 +1,12 @@
+/*
+ * Translated from ReChord's shared/playback/smart/TrackAnalysis.kt.
+ * That source was ported from Orchard and is licensed under AGPL-3.0-or-later.
+ * This derivative file remains subject to AGPL-3.0-or-later as part of the
+ * combined ReChord work (GPL-3.0-or-later), consistent with AGPLv3 section 13.
+ * Copyright (C) 2026 SFG545 (Orchard); ReChord adaptation copyright belongs
+ * to the ReChord contributors. Distributed WITHOUT ANY WARRANTY.
+ */
+
 import Foundation
 
 /// Offline analysis for one track, measured on that track's own timeline.
