@@ -213,7 +213,17 @@
 		"EE5500000000000000000002" = {
 			"isa" = "PBXBuildFile";
 			"fileRef" = "EE5500000000000000000001";
-		};6EE11DEF86C37D544EA801FE" = {
+		};6
+		"FF6600000000000000000001" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "ios/Sources/Services/ReChordAutoMixVisualState.swift";
+			"sourceTree" = "SOURCE_ROOT";
+		};
+		"FF6600000000000000000002" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "FF6600000000000000000001";
+		};EE11DEF86C37D544EA801FE" = {
 			"isa" = "PBXSourcesBuildPhase";
 			"buildActionMask" = 2147483647;
 			"files" = (
@@ -235,6 +245,7 @@
 				"CC3300000000000000000002",
 				"DD4400000000000000000002",
 				"EE5500000000000000000002",
+				"FF6600000000000000000002",
 			);
 			"runOnlyForDeploymentPostprocessing" = 0;
 		};
@@ -696,6 +707,7 @@
 				"CC3300000000000000000001",
 				"DD4400000000000000000001",
 				"EE5500000000000000000001",
+				"FF6600000000000000000001",
 				"C38D640BDB06CE1D28466892",
 				"13C5AAA26FFFEF44BA5869F9",
 				"0C28EF0BB14C3F19C8306599",
