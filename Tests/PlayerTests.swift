@@ -1020,4 +1020,39 @@ final class PlayerTests: XCTestCase {
         XCTAssertEqual(decoded, ReChordTopPick(kind: .mood, mood: .relax))
         XCTAssertEqual(ReChordAutoplayMode.discovery.rawValue, "DISCOVERY")
     }
+    func testReChordLocalAlphabetArticleAndExplicitSortTagRules() {
+        let alphabet = ReChordLocalAlphabet(locale: Locale(identifier: "en_US"),
+                                            ignoreThe: true, ignoreAAndAn: true)
+        XCTAssertEqual(alphabet.key("  The Beatles"), "Beatles")
+        XCTAssertEqual(alphabet.key("An Artist"), "Artist")
+        XCTAssertEqual(alphabet.key("A Band"), "Band")
+        XCTAssertEqual(alphabet.key("The"), "The")
+        XCTAssertEqual(alphabet.effectiveKey("The Beatles", explicitSortTag: "Beatles, The"), "Beatles, The")
+        XCTAssertEqual(alphabet.effectiveKey("The Beatles", explicitSortTag: "   "), "Beatles")
+    }
+
+    func testReChordLocalAlphabetNaturalNumberAndFolderOrdering() {
+        XCTAssertLessThan(ReChordLocalAlphabet.compareNaturalIgnoreCase("Track 2", "Track 10"), 0)
+        XCTAssertLessThan(ReChordLocalAlphabet.compareNaturalIgnoreCase("CD 02", "CD 2"), 0)
+        XCTAssertLessThan(ReChordLocalAlphabet.compareNaturalPathIgnoreCase(
+            "/Music/CD 1/Sub", "/Music/CD 1 Bonus"
+        ), 0)
+        XCTAssertLessThan(ReChordLocalAlphabet.compareNaturalPathIgnoreCase(
+            "/Music/CD 2", "/Music/CD 10"
+        ), 0)
+    }
+
+    func testReChordLocalAlphabetScriptGroupsAndJumpLabels() {
+        let alphabet = ReChordLocalAlphabet(locale: Locale(identifier: "en_US"))
+        XCTAssertEqual(alphabet.scriptGroup("A song"), .latin)
+        XCTAssertEqual(alphabet.scriptGroup("Журнал"), .cyrillic)
+        XCTAssertEqual(alphabet.scriptGroup("東京"), .han)
+        XCTAssertEqual(alphabet.scriptGroup("あい"), .hiragana)
+        XCTAssertEqual(alphabet.scriptGroup("한글"), .hangul)
+        XCTAssertEqual(alphabet.label("Beatles"), "B")
+        XCTAssertEqual(alphabet.label("Журнал"), "А")
+        XCTAssertEqual(alphabet.label("東京"), "漢")
+        XCTAssertEqual(alphabet.label("#Playlist"), "#")
+    }
+
 }
