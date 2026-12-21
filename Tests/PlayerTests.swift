@@ -812,6 +812,38 @@ final class PlayerTests: XCTestCase {
         XCTAssertEqual(apiError.code, "not_found")
     }
 
+    func testReChordPartyWireModelsApplyKotlinDefaultsForMissingKeys() throws {
+        let snapshot = try JSONDecoder().decode(
+            ReChordPartySnapshot.self,
+            from: Data("{}".utf8)
+        )
+        XCTAssertEqual(snapshot.code, "")
+        XCTAssertEqual(snapshot.maxMembers, 5)
+        XCTAssertFalse(snapshot.hostOnlyControl)
+        XCTAssertTrue(snapshot.members.isEmpty)
+        XCTAssertEqual(snapshot.playback.queueIndex, -1)
+        XCTAssertEqual(snapshot.queue.index, -1)
+
+        let track = try JSONDecoder().decode(
+            ReChordPartyTrack.self,
+            from: Data("{\\"videoId\\":\\"track\\"}".utf8)
+        )
+        XCTAssertEqual(track.title, "")
+        XCTAssertEqual(track.artist, "")
+        XCTAssertFalse(track.fromAutoplay)
+
+        let error = try JSONDecoder().decode(ReChordAPIError.self, from: Data("{}".utf8))
+        XCTAssertEqual(error.code, "")
+        XCTAssertEqual(error.message, "")
+
+        // Kotlin defaults apply only when a key is absent; explicit null for a
+        // non-nullable field remains malformed wire data.
+        XCTAssertThrowsError(try JSONDecoder().decode(
+            ReChordPartySnapshot.self,
+            from: Data("{\\"maxMembers\\":null}".utf8)
+        ))
+    }
+
     func testReChordAutomixPerformanceModeBudgets() {
         XCTAssertEqual(ReChordAutomixPerformanceMode.efficient.inferenceThreads, 1)
         XCTAssertTrue(ReChordAutomixPerformanceMode.efficient.yieldsToPlayback)
