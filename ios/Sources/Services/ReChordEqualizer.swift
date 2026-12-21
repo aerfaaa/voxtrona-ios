@@ -99,7 +99,7 @@ enum ReChordEqualizer {
                     let t = Float(min(max((x - oldLog[i]) / span, 0), 1))
                     raw = clean[i] + (clean[i + 1] - clean[i]) * t
                 }
-                let snapped = (raw * 2).rounded() / 2
+                let snapped = (raw * 2).rounded(.toNearestOrEven) / 2
                 return sanitizeDB(snapped, range: ReChordEQLayout.manualRangeDB)
             }
         }
