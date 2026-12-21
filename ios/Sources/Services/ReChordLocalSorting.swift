@@ -48,9 +48,9 @@ enum ReChordLocalSorting {
                   let match = Int(value[range].filter(\.isNumber)) else { return nil }
             return match
         }
-        let hours = capture(#"\\b\\d+\\s*(?:hours?|hrs?|hr|h)\\b"#)
-        let minutes = capture(#"\\b\\d+\\s*(?:minutes?|mins?|min|m)\\b"#)
-        let seconds = capture(#"\\b\\d+\\s*(?:seconds?|secs?|sec|s)\\b"#)
+        let hours = capture(#"\b\d+\s*(?:hours?|hrs?|hr|h)\b"#)
+        let minutes = capture(#"\b\d+\s*(?:minutes?|mins?|min|m)\b"#)
+        let seconds = capture(#"\b\d+\s*(?:seconds?|secs?|sec|s)\b"#)
         guard hours != nil || minutes != nil || seconds != nil else { return nil }
         return (hours ?? 0) * 3600 + (minutes ?? 0) * 60 + (seconds ?? 0)
     }
