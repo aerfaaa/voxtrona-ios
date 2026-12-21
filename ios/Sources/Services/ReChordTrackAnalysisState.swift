@@ -1,7 +1,7 @@
 import Foundation
 
 /// Where one track stands in ReChord's Automix analysis.
-enum ReChordTrackAnalysisState: String, Codable, CaseIterable {
+enum ReChordTrackAnalysisState: String, Codable, CaseIterable, Equatable {
     case waiting = "WAITING"
     case analysing = "ANALYSING"
     case analysed = "ANALYSED"
