@@ -318,6 +318,7 @@
 				"MMDD00000000000000000006",
 				"MMDD00000000000000000008",
 				"MMDD00000000000000000010",
+				"NNNN00000000000000000002",
 			);
 			"runOnlyForDeploymentPostprocessing" = 0;
 		};
@@ -796,6 +797,7 @@
 				"MMDD00000000000000000005",
 				"MMDD00000000000000000007",
 				"MMDD00000000000000000009",
+				"NNNN00000000000000000001",
 			);
 			"sourceTree" = "<group>";
 		};
@@ -909,6 +911,16 @@
 		"MMDD00000000000000000010" = {
 			"isa" = "PBXBuildFile";
 			"fileRef" = "MMDD00000000000000000009";
+		};
+		"NNNN00000000000000000001" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "ios/Sources/Services/ReChordHomeSections.swift";
+			"sourceTree" = "SOURCE_ROOT";
+		};
+		"NNNN00000000000000000002" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "NNNN00000000000000000001";
 		};
 	};
 	"rootObject" = "98F54143AB4E86B28C3AFEE0";
