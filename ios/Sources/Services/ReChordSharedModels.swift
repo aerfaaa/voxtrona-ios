@@ -38,7 +38,14 @@ struct ReChordVersionTimeMap: Equatable, Codable {
 
     init(segments: [ReChordVersionTimeSegment]) throws {
         guard !segments.isEmpty else { throw ValidationError.emptySegments }
-        self.segments = segments.sorted { $0.fromStartMs < $1.fromStartMs }
+        self.segments = segments.enumerated()
+            .sorted {
+                if $0.element.fromStartMs != $1.element.fromStartMs {
+                    return $0.element.fromStartMs < $1.element.fromStartMs
+                }
+                return $0.offset < $1.offset
+            }
+            .map(\.element)
     }
 
     func map(positionMs: Int64) -> Int64 {
