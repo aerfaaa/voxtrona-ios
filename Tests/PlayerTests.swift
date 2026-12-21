@@ -759,7 +759,7 @@ final class PlayerTests: XCTestCase {
         XCTAssertEqual(clock.serverNowMs(), 14_000)
 
         clock.record(sentAtLocalMs: 1_300, serverMs: 5_550, receivedAtLocalMs: 1_400)
-        XCTAssertEqual(clock.offsetMs, 4_250)
+        XCTAssertEqual(clock.offsetMs, 4_200)
         XCTAssertEqual(clock.roundTripMs, 100)
 
         // An expired low-latency sample must not win over a current sample.
