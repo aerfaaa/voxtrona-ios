@@ -47,7 +47,7 @@ struct ReChordAutoMixVisualTrack: Equatable {
     let artworkURL: String?
 }
 
-enum ReChordAutoMixVisualPhase: String, Codable {
+enum ReChordAutoMixVisualPhase: String, Codable, Equatable {
     case armed = "ARMED"
     case mixing = "MIXING"
     case completed = "COMPLETED"
