@@ -375,4 +375,35 @@ final class PlayerTests: XCTestCase {
         XCTAssertEqual(ReChordPlaylistOrder.moves(current: ["a", "b"], target: ["a"]), [])
         XCTAssertEqual(ReChordPlaylistOrder.moves(current: ["a", "a"], target: ["a", "a"]), [])
     }
+
+
+    func testReChordQueueTierManualClassification() {
+        XCTAssertTrue(ReChordQueueTier.userQueue.isManualQueue)
+        XCTAssertTrue(ReChordQueueTier.appendQueue.isManualQueue)
+        XCTAssertFalse(ReChordQueueTier.context.isManualQueue)
+        XCTAssertFalse(ReChordQueueTier.autoplay.isManualQueue)
+    }
+
+    func testReChordVersionTimeMapSortsAndMapsSharedSegmentsAndGaps() throws {
+        let map = try ReChordVersionTimeMap(segments: [
+            ReChordVersionTimeSegment(fromStartMs: 10_000, toStartMs: 12_000, durationMs: 5_000),
+            ReChordVersionTimeSegment(fromStartMs: 2_000, toStartMs: 3_000, durationMs: 4_000)
+        ])
+        XCTAssertEqual(map.map(positionMs: 1_000), 3_000)
+        XCTAssertEqual(map.map(positionMs: 2_500), 3_500)
+        XCTAssertEqual(map.map(positionMs: 7_000), 12_000)
+        XCTAssertEqual(map.map(positionMs: 12_000), 14_000)
+        XCTAssertEqual(map.map(positionMs: 20_000), 17_000)
+    }
+
+    func testReChordVersionTimeMapCanBeInverted() throws {
+        let map = try ReChordVersionTimeMap(segments: [
+            ReChordVersionTimeSegment(fromStartMs: 1_000, toStartMs: 4_000, durationMs: 2_000),
+            ReChordVersionTimeSegment(fromStartMs: 8_000, toStartMs: 10_000, durationMs: 3_000)
+        ])
+        let inverse = try map.inverted()
+        XCTAssertEqual(inverse.map(positionMs: 5_000), 2_000)
+        XCTAssertEqual(inverse.map(positionMs: 11_000), 9_000)
+        XCTAssertThrowsError(try ReChordVersionTimeMap(segments: []))
+    }
 }
