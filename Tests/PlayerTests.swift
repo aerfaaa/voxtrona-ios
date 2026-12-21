@@ -616,4 +616,81 @@ final class PlayerTests: XCTestCase {
         XCTAssertFalse(ReChordAutomixAnalysisSource.requestsYouTubeOpus(marker: "true"))
         XCTAssertFalse(ReChordAutomixAnalysisSource.requestsYouTubeOpus(marker: nil))
     }
+
+
+    func testReChordLoopMixFindsInstrumentalLoopsAndBuildsBeatClock() throws {
+        let outgoingDownbeats = stride(from: 60.0, through: 118.0, by: 2.0).map { $0 }
+        let incomingDownbeats = stride(from: 0.0, through: 50.0, by: 2.0).map { $0 }
+        let outgoing = ReChordTrackAnalysis(
+            duration: 120, bpm: 120, beatInterval: 0.5,
+            tailBeats: ReChordBeatSide(beats: [], downbeats: outgoingDownbeats, bpm: 120, confidence: 1)
+        )
+        let incoming = ReChordTrackAnalysis(
+            duration: 120, bpm: 120, beatInterval: 0.5,
+            headBeats: ReChordBeatSide(beats: [], downbeats: incomingDownbeats, bpm: 120, confidence: 1)
+        )
+        let plan = try XCTUnwrap(ReChordLoopMix.plan(
+            outgoing: outgoing, outgoingDuration: 120,
+            incoming: incoming, incomingDuration: 120,
+            earliestOutgoingSeconds: 50,
+            sungOutgoing: [], sungIncoming: []
+        ))
+        XCTAssertEqual(plan.out.loopStart, 110, accuracy: 0.0001)
+        XCTAssertEqual(plan.out.loopEnd, 118, accuracy: 0.0001)
+        XCTAssertEqual(plan.incoming.loopStart, 44, accuracy: 0.0001)
+        XCTAssertEqual(plan.fold, 1, accuracy: 0.0001)
+        XCTAssertEqual(plan.totalBars, 8)
+
+        let clock = ReChordLoopMix.Clock(plan: plan)
+        XCTAssertEqual(clock.beats, 32)
+        XCTAssertEqual(clock.enterEnd, 8, accuracy: 0.0001)
+        XCTAssertEqual(clock.releaseAt, 16, accuracy: 0.0001)
+        XCTAssertEqual(clock.elementAt, 20, accuracy: 0.0001)
+        XCTAssertEqual(ReChordLoopMix.positionAt(clock: clock, side: .outgoing, time: 1.25) ?? -1, 111.25, accuracy: 0.0001)
+        XCTAssertEqual(ReChordLoopMix.positionAt(clock: clock, side: .incoming, time: 1.25) ?? -1, 45.25, accuracy: 0.0001)
+        XCTAssertNil(ReChordLoopMix.positionAt(clock: clock, side: .outgoing, time: clock.releaseAt))
+        XCTAssertEqual(ReChordLoopMix.positionAt(clock: clock, side: .incoming, time: clock.releaseAt) ?? -1, 52, accuracy: 0.0001)
+        XCTAssertEqual(ReChordLoopMix.beatPhaseAt(clock: clock, time: 0.25) ?? -1, 0.5, accuracy: 0.0001)
+    }
+
+    func testReChordLoopMixRejectsVideoAndMissingBeatGrid() {
+        let valid = ReChordTrackAnalysis(bpm: 120, beatInterval: 0.5, firstBeat: 0)
+        XCTAssertNil(ReChordLoopMix.plan(
+            outgoing: valid, outgoingDuration: 120,
+            incoming: valid, incomingDuration: 120,
+            earliestOutgoingSeconds: 0,
+            outgoingIsVideo: true
+        ))
+        XCTAssertNil(ReChordLoopMix.plan(
+            outgoing: ReChordTrackAnalysis(), outgoingDuration: 120,
+            incoming: valid, incomingDuration: 120,
+            earliestOutgoingSeconds: 0
+        ))
+    }
+
+    func testReChordLoopMixMaskCoverageAndLyricsSpans() {
+        let values: [Float] = [0.5, 0.5, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1]
+        let stats = ReChordLoopMix.maskStats(
+            [ReChordCurveWindow(startTime: 0, frameRate: 10, values: values)],
+            from: 0, to: 1
+        )
+        XCTAssertEqual(stats?.share ?? -1, 0.2, accuracy: 0.0001)
+        XCTAssertEqual(stats?.longestRunSeconds ?? -1, 0.2, accuracy: 0.0001)
+        XCTAssertNil(ReChordLoopMix.maskStats(
+            [ReChordCurveWindow(startTime: 0, frameRate: 10, values: Array(repeating: 0, count: 5))],
+            from: 0, to: 1
+        ))
+
+        let spans = ReChordLoopMix.sungSpans([
+            ReChordLoopMix.Line(timeMs: 1_000, endMs: nil, blank: false),
+            ReChordLoopMix.Line(timeMs: 3_000, endMs: nil, blank: true),
+            ReChordLoopMix.Line(timeMs: 6_000, endMs: 8_000, blank: false)
+        ])
+        XCTAssertEqual(spans.count, 2)
+        XCTAssertEqual(spans[0].start, 0.85, accuracy: 0.0001)
+        XCTAssertEqual(spans[0].end, 5.35, accuracy: 0.0001)
+        XCTAssertEqual(spans[0].certainUntil, 3.35, accuracy: 0.0001)
+        XCTAssertEqual(spans[1].start, 5.85, accuracy: 0.0001)
+        XCTAssertEqual(spans[1].end, 8.35, accuracy: 0.0001)
+    }
 }
