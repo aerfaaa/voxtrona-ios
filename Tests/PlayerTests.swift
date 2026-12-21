@@ -180,7 +180,7 @@ final class PlayerTests: XCTestCase {
         let artist = ReChordLocalGroupIdentity.artistPageID(folderID: "local:all", name: "Artist")
         let albumArtist = ReChordLocalGroupIdentity.albumArtistPageID(folderID: "local:all", name: "Various Artists")
         let genre = ReChordLocalGroupIdentity.genrePageID(folderID: "local:all", name: "Rock")
-        let year = ReChordLocalGroupIdentity.yearPageID(folderID: "local:all", name: "2024")
+        let year = ReChordLocalGroupIdentity.yearPageID(folderID: "local:all", year: "2024")
 
         XCTAssertEqual(ReChordLocalGroupIdentity.typeOf(artist), .other)
         XCTAssertTrue(ReChordLocalGroupIdentity.isArtist(artist))
