@@ -637,7 +637,7 @@ final class PlayerTests: XCTestCase {
         ))
         XCTAssertEqual(plan.out.loopStart, 110, accuracy: 0.0001)
         XCTAssertEqual(plan.out.loopEnd, 118, accuracy: 0.0001)
-        XCTAssertEqual(plan.incoming.loopStart, 44, accuracy: 0.0001)
+        XCTAssertEqual(plan.incoming.loopStart, 0, accuracy: 0.0001)
         XCTAssertEqual(plan.fold, 1, accuracy: 0.0001)
         XCTAssertEqual(plan.totalBars, 8)
 
@@ -647,9 +647,9 @@ final class PlayerTests: XCTestCase {
         XCTAssertEqual(clock.releaseAt, 16, accuracy: 0.0001)
         XCTAssertEqual(clock.elementAt, 20, accuracy: 0.0001)
         XCTAssertEqual(ReChordLoopMix.positionAt(clock: clock, side: .outgoing, time: 1.25) ?? -1, 111.25, accuracy: 0.0001)
-        XCTAssertEqual(ReChordLoopMix.positionAt(clock: clock, side: .incoming, time: 1.25) ?? -1, 45.25, accuracy: 0.0001)
+        XCTAssertEqual(ReChordLoopMix.positionAt(clock: clock, side: .incoming, time: 1.25) ?? -1, 1.25, accuracy: 0.0001)
         XCTAssertNil(ReChordLoopMix.positionAt(clock: clock, side: .outgoing, time: clock.releaseAt))
-        XCTAssertEqual(ReChordLoopMix.positionAt(clock: clock, side: .incoming, time: clock.releaseAt) ?? -1, 52, accuracy: 0.0001)
+        XCTAssertEqual(ReChordLoopMix.positionAt(clock: clock, side: .incoming, time: clock.releaseAt) ?? -1, 8, accuracy: 0.0001)
         XCTAssertEqual(ReChordLoopMix.beatPhaseAt(clock: clock, time: 0.25) ?? -1, 0.5, accuracy: 0.0001)
     }
 
