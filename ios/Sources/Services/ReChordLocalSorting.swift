@@ -545,3 +545,89 @@ enum ReChordLocalArtistSplitter {
         return regex.firstMatch(in: text, range: range)?.range == range
     }
 }
+
+
+// MARK: - ReChord LocalGroups.kt album-credit resolution
+
+/// The metadata fields consumed by LocalGroups.resolvedAlbumCredit.
+/// Keep the raw album-artist tag separate from the track artist: an absent
+/// ALBUMARTIST tag must not be silently converted into an explicit credit.
+struct ReChordLocalTrackCredit {
+    let artist: String?
+    let albumArtist: String?
+}
+
+/// Port of LocalGroups.normalizeAlbumArtist and resolvedAlbumCredit.
+/// Explicit album-artist tags take precedence; otherwise artist intersections
+/// are resolved with the same strict lead-majority rule as the Kotlin source.
+enum ReChordLocalAlbumCredit {
+    static let variousArtists = "Various Artists"
+
+    static func normalize(_ raw: String?) -> String? {
+        guard let value = raw?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !value.isEmpty else { return nil }
+        let aliases: Set<String> = ["various artists", "various", "va", "v.a.", "v.a"]
+        return aliases.contains(value.lowercased(with: Locale(identifier: "en_US_POSIX")))
+            ? variousArtists : value
+    }
+
+    static func resolve(
+        _ tracks: [ReChordLocalTrackCredit],
+        libraryProtected: Set<String> = []
+    ) -> String {
+        guard !tracks.isEmpty else { return "" }
+
+        var explicitByKey: [String: String] = [:]
+        var explicitOrder: [String] = []
+        for track in tracks {
+            guard let normalized = normalize(track.albumArtist) else { continue }
+            if normalized == variousArtists { return variousArtists }
+            let key = normalized.lowercased(with: Locale(identifier: "en_US_POSIX"))
+            if explicitByKey[key] == nil {
+                explicitByKey[key] = normalized
+                explicitOrder.append(key)
+            }
+            if explicitByKey.count > 1 { return variousArtists }
+        }
+        if let only = explicitOrder.first, explicitOrder.count == 1 {
+            return explicitByKey[only] ?? ""
+        }
+
+        var commonKeys: Set<String>?
+        var displayByKey: [String: String] = [:]
+        var leadCounts: [String: Int] = [:]
+        var leadOrder: [String] = []
+        var creditedTracks = 0
+
+        for track in tracks {
+            let parts = ReChordLocalArtistSplitter.split(track.artist, libraryProtected: libraryProtected)
+            guard !parts.isEmpty else { continue }
+            creditedTracks += 1
+            var trackKeys = Set<String>()
+            for (index, rawPart) in parts.enumerated() {
+                let normalized = normalize(rawPart) ?? rawPart
+                if normalized == variousArtists { return variousArtists }
+                let key = normalized.lowercased(with: Locale(identifier: "en_US_POSIX"))
+                trackKeys.insert(key)
+                if displayByKey[key] == nil { displayByKey[key] = normalized }
+                if index == 0 {
+                    if leadCounts[key] == nil { leadOrder.append(key) }
+                    leadCounts[key, default: 0] += 1
+                }
+            }
+            if commonKeys == nil {
+                commonKeys = trackKeys
+            } else {
+                commonKeys!.formIntersection(trackKeys)
+                if commonKeys!.isEmpty { return variousArtists }
+            }
+        }
+
+        guard let winners = commonKeys, !winners.isEmpty else { return "" }
+        let bestKey = leadOrder.first { winners.contains($0) && leadCounts[$0] == winners.map { leadCounts[$0] ?? 0 }.max() }
+            ?? winners.first!
+        let bestLeads = leadCounts[bestKey, default: 0]
+        guard bestLeads > creditedTracks / 2 else { return variousArtists }
+        return displayByKey[bestKey] ?? ""
+    }
+}
