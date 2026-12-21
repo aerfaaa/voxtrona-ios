@@ -142,3 +142,293 @@ enum ReChordLocalSorting {
         }
     }
 }
+
+
+// MARK: - ReChord LocalArtistSplitter.kt source port
+
+/// Swift translation of ReChord's
+/// app/src/main/java/com/music/bitchord/data/LocalArtistSplitter.kt.
+/// Keep delimiter, masking, boundary, suffix, and de-duplication rules aligned
+/// with the Kotlin source. Do not simplify this into a generic comma split.
+enum ReChordLocalArtistSplitter {
+    private static let builtInAtomicArtists = [
+        "Crosby, Stills, Nash & Young",
+        "Crosby, Stills & Nash",
+        "Tyler, The Creator",
+        "Earth, Wind & Fire",
+        "Blood, Sweat & Tears",
+        "Emerson, Lake & Palmer",
+        "Peter, Paul & Mary",
+        "Black Country, New Road",
+        "Daryl Hall & John Oates",
+        "Booker T. & the M.G.'s",
+        "Sly & the Family Stone",
+        "Tom Petty and the Heartbreakers",
+        "Huey Lewis & the News",
+        "Gladys Knight & the Pips",
+        "Bob Marley & the Wailers",
+        "King Gizzard & the Lizard Wizard",
+        "Nick Cave & the Bad Seeds",
+        "Me First and the Gimme Gimmes",
+        "KC and the Sunshine Band",
+        "Florence + The Machine",
+        "Florence and the Machine",
+        "The Mamas & the Papas",
+        "Hootie & the Blowfish",
+        "Siouxsie and the Banshees",
+        "Echo & the Bunnymen",
+        "Simon & Garfunkel",
+        "Kool & The Gang",
+        "Mike + The Mechanics",
+        "Tears for Fears",
+        "Mumford & Sons",
+        "Belle and Sebastian",
+        "Above & Beyond",
+        "Chase & Status",
+        "Hall & Oates",
+        "Iron & Wine",
+        "Tegan and Sara",
+        "Portugal. The Man",
+        "Now, Now",
+        "Yoko Shimomura, ACE",
+        "M/A/R/R/S",
+        "AC/DC",
+        "D/A/D",
+        "K/DA",
+        "B/W",
+        "P/A",
+        "24/7",
+        "9/11",
+        "N/A"
+    ]
+
+    private static let hardDelimiterPattern =
+        #"(?i)(?:\u0000|\s*;\s*|\s*//\s*|\s+/\s+|\s*\(\s*(?:feat\.?|ft\.?|featuring)\s+|\s*\[\s*(?:feat\.?|ft\.?|featuring)\s+|\s+\b(?:feat(?:\.|\b)|ft(?:\.|\b)|featuring\b)\s+)"#
+    private static let commaSuffixPattern =
+        #"(?i)^(?:the|jr\.?|sr\.?|inc\.?|ltd\.?|llc|ii|iii|iv|esq\.?)$"#
+    private static let placeholderStart: Character = "\u{E000}"
+    private static let placeholderEnd: Character = "\u{E001}"
+
+    /// Port of LocalArtistSplitter.protectedNamesFromLibrary.
+    /// Song.effectiveAlbumArtist is the Swift model equivalent of localAlbumArtist.
+    static func protectedNamesFromLibrary(_ songs: [Song]) -> Set<String> {
+        guard !songs.isEmpty else { return [] }
+        var result = Set<String>()
+        for song in songs {
+            guard let raw = normalizeAlbumArtist(song.effectiveAlbumArtist) else { continue }
+            if raw.compare("Various Artists", options: [.caseInsensitive]) == .orderedSame {
+                continue
+            }
+            if (raw.contains(",") || raw.contains("/"))
+                && !raw.contains(";")
+                && !raw.localizedCaseInsensitiveContains("feat.")
+                && !raw.localizedCaseInsensitiveContains("ft.")
+                && !raw.localizedCaseInsensitiveContains("featuring") {
+                result.insert(raw)
+            }
+        }
+        return result
+    }
+
+    /// Port of LocalArtistSplitter.split. Returns no entries for nil/blank input;
+    /// otherwise returns at least one non-empty credit.
+    static func split(_ raw: String?, libraryProtected: Set<String> = []) -> [String] {
+        guard let raw else { return [] }
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return [] }
+
+        if !trimmed.contains(",") && !trimmed.contains(";")
+            && !trimmed.contains("/") && !trimmed.contains("\u{0000}")
+            && !trimmed.localizedCaseInsensitiveContains("feat")
+            && !trimmed.localizedCaseInsensitiveContains("ft.")
+            && !trimmed.localizedCaseInsensitiveContains(" ft ") {
+            return [trimmed]
+        }
+
+        var placeholders: [String] = []
+        var masked = trimmed
+        for atomic in buildProtectionList(text: masked, libraryProtected: libraryProtected) {
+            masked = maskAtomicAtBoundary(masked, atomic: atomic, placeholders: &placeholders)
+        }
+
+        let primaryParts = regexSplit(masked, pattern: hardDelimiterPattern)
+        var result: [String] = []
+        var seenLower = Set<String>()
+
+        func emit(_ token: String) {
+            let restored = trimUnbalancedBrackets(
+                restorePlaceholders(in: token, placeholders: placeholders)
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                    .trimmingCharacters(in: CharacterSet(charactersIn: ",;/&-"))
+            )
+            guard !restored.isEmpty else { return }
+            let key = restored.lowercased(with: Locale(identifier: "en_US_POSIX"))
+            if seenLower.insert(key).inserted {
+                result.append(restored)
+            }
+        }
+
+        for rawPart in primaryParts {
+            let cleanedPart = trimUnbalancedBrackets(rawPart)
+            guard !cleanedPart.isEmpty else { continue }
+            let slashParts = cleanedPart.contains("/") ? cleanedPart.components(separatedBy: "/") : [cleanedPart]
+            for slashPart in slashParts {
+                let segment = slashPart.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !segment.isEmpty else { continue }
+                if !segment.contains(",") {
+                    emit(segment)
+                } else {
+                    for token in splitCommaRespectingSuffixes(segment) {
+                        emit(token)
+                    }
+                }
+            }
+        }
+
+        return result.isEmpty ? [trimmed] : result
+    }
+
+    private static func normalizeAlbumArtist(_ raw: String?) -> String? {
+        guard let value = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty else {
+            return nil
+        }
+        let aliases: Set<String> = ["various artists", "various", "va", "v.a.", "v.a"]
+        return aliases.contains(value.lowercased(with: Locale(identifier: "en_US_POSIX")))
+            ? "Various Artists" : value
+    }
+
+    private static func buildProtectionList(text: String, libraryProtected: Set<String>) -> [String] {
+        var matches = builtInAtomicArtists.filter {
+            text.range(of: $0, options: [.caseInsensitive]) != nil
+        }
+        matches.append(contentsOf: libraryProtected.filter {
+            text.range(of: $0, options: [.caseInsensitive]) != nil
+        })
+        if matches.count > 1 {
+            matches.sort { $0.count > $1.count }
+        }
+        return matches
+    }
+
+    private static func isBoundaryBefore(_ text: String, at index: String.Index) -> Bool {
+        guard index > text.startIndex else { return true }
+        let character = text[text.index(before: index)]
+        return character.isWhitespace || [",", ";", "/", "(", "[", "\u{0000}"].contains(character)
+    }
+
+    private static func isBoundaryAfter(_ text: String, at index: String.Index) -> Bool {
+        guard index < text.endIndex else { return true }
+        let character = text[index]
+        return character.isWhitespace || [",", ";", "/", ")", "]", "(", "[", "\u{0000}"].contains(character)
+    }
+
+    private static func maskAtomicAtBoundary(
+        _ input: String,
+        atomic: String,
+        placeholders: inout [String]
+    ) -> String {
+        var searchStart = input.startIndex
+        var cursor = input.startIndex
+        var output = ""
+        var didMask = false
+
+        while searchStart < input.endIndex,
+              let range = input.range(of: atomic, options: [.caseInsensitive], range: searchStart..<input.endIndex) {
+            if isBoundaryBefore(input, at: range.lowerBound)
+                && isBoundaryAfter(input, at: range.upperBound) {
+                output += input[cursor..<range.lowerBound]
+                let tokenIndex = placeholders.count
+                placeholders.append(String(input[range]))
+                output += String(placeholderStart) + String(tokenIndex) + String(placeholderEnd)
+                cursor = range.upperBound
+                searchStart = range.upperBound
+                didMask = true
+            } else {
+                searchStart = input.index(after: range.lowerBound)
+            }
+        }
+        guard didMask else { return input }
+        output += input[cursor..<input.endIndex]
+        return output
+    }
+
+    private static func splitCommaRespectingSuffixes(_ segment: String) -> [String] {
+        let pieces = segment.components(separatedBy: ",")
+        guard pieces.count > 1 else { return pieces }
+        var merged: [String] = []
+        for piece in pieces {
+            let value = piece.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !value.isEmpty else { continue }
+            if !merged.isEmpty && regexMatchesEntire(value, pattern: commaSuffixPattern) {
+                merged[merged.count - 1] += ", " + value
+            } else {
+                merged.append(value)
+            }
+        }
+        return merged
+    }
+
+    private static func trimUnbalancedBrackets(_ text: String) -> String {
+        var value = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        while !value.isEmpty {
+            if value.hasSuffix(")") && !value.contains("(") {
+                value = String(value.dropLast()).trimmingCharacters(in: .whitespacesAndNewlines)
+            } else if value.hasSuffix("]") && !value.contains("[") {
+                value = String(value.dropLast()).trimmingCharacters(in: .whitespacesAndNewlines)
+            } else if value.hasPrefix("(") && !value.contains(")") {
+                value = String(value.dropFirst()).trimmingCharacters(in: .whitespacesAndNewlines)
+            } else if value.hasPrefix("[") && !value.contains("]") {
+                value = String(value.dropFirst()).trimmingCharacters(in: .whitespacesAndNewlines)
+            } else {
+                break
+            }
+        }
+        return value
+    }
+
+    private static func restorePlaceholders(in text: String, placeholders: [String]) -> String {
+        guard !placeholders.isEmpty, text.contains(placeholderStart) else { return text }
+        let characters = Array(text)
+        var output = ""
+        var index = 0
+        while index < characters.count {
+            if characters[index] == placeholderStart {
+                var end = index + 1
+                while end < characters.count && characters[end] != placeholderEnd { end += 1 }
+                if end > index + 1 && end < characters.count {
+                    let number = String(characters[(index + 1)..<end])
+                    if let tokenIndex = Int(number), placeholders.indices.contains(tokenIndex) {
+                        output += placeholders[tokenIndex]
+                        index = end + 1
+                        continue
+                    }
+                }
+            }
+            output.append(characters[index])
+            index += 1
+        }
+        return output
+    }
+
+    private static func regexSplit(_ text: String, pattern: String) -> [String] {
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return [text] }
+        let fullRange = NSRange(text.startIndex..<text.endIndex, in: text)
+        let matches = regex.matches(in: text, range: fullRange)
+        guard !matches.isEmpty else { return [text] }
+        var output: [String] = []
+        var cursor = text.startIndex
+        for match in matches {
+            guard let range = Range(match.range, in: text) else { continue }
+            output.append(String(text[cursor..<range.lowerBound]))
+            cursor = range.upperBound
+        }
+        output.append(String(text[cursor..<text.endIndex]))
+        return output
+    }
+
+    private static func regexMatchesEntire(_ text: String, pattern: String) -> Bool {
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return false }
+        let range = NSRange(text.startIndex..<text.endIndex, in: text)
+        return regex.firstMatch(in: text, range: range)?.range == range
+    }
+}
