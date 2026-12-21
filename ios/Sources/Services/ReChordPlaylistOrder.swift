@@ -63,6 +63,6 @@ enum ReChordPlaylistOrder {
             run.append(at)
             at = previous[at]
         }
-        return run.reversed()
+        return Array(run.reversed())
     }
 }
