@@ -957,4 +957,35 @@ final class PlayerTests: XCTestCase {
         timer.cancel()
         XCTAssertFalse(timer.isRunning)
     }
+
+
+    func testReChordTopPickMoodMappingsAndCoreMoodBoundary() {
+        XCTAssertTrue(ReChordTopPickMood.energy.isCoreMood)
+        XCTAssertTrue(ReChordTopPickMood.love.isCoreMood)
+        XCTAssertFalse(ReChordTopPickMood.afterHours.isCoreMood)
+        XCTAssertEqual(ReChordTopPickMood.relax.params, "ggMPOg1uX1JOQWZFeDByc2Jm")
+        XCTAssertEqual(ReChordTopPickMood.heartbreak.params, ReChordTopPickMood.feelingBlue.params)
+        XCTAssertEqual(ReChordTopPickMood.fitness.params, "ggMPOg1uX09LWkhnTjRGRUJh")
+        XCTAssertEqual(ReChordTopPickMood.wellbeing.shelfWords, ["mindfulness", "meditation", "yoga"])
+        XCTAssertEqual(ReChordTopPickMood.categoryBrowseID, "FEmusic_moods_and_genres_category")
+    }
+
+    func testReChordTopPickCarouselIdentityAndWireEnums() throws {
+        let related = ReChordTopPick(
+            kind: .relatedSong, title: "Related",
+            recommendations: [.init(videoId: "track-1", title: "Song", artist: "Artist", thumbnailUrl: nil)]
+        )
+        XCTAssertEqual(related.carouselKey, "RELATED_SONG:track-1")
+
+        let artist = ReChordTopPick(kind: .artistAndSimilar, title: "Artist", artistBrowseId: "UC123")
+        XCTAssertEqual(artist.carouselKey, "ARTIST_AND_SIMILAR:UC123")
+
+        let continuing = ReChordTopPick(kind: .continueListening, title: "Song", browseId: "ignored")
+        XCTAssertEqual(continuing.carouselKey, "CONTINUE_LISTENING:CONTINUE_LISTENING")
+
+        let encoded = try JSONEncoder().encode(ReChordTopPick(kind: .mood, mood: .relax))
+        let decoded = try JSONDecoder().decode(ReChordTopPick.self, from: encoded)
+        XCTAssertEqual(decoded, ReChordTopPick(kind: .mood, mood: .relax))
+        XCTAssertEqual(ReChordAutoplayMode.discovery.rawValue, "DISCOVERY")
+    }
 }
