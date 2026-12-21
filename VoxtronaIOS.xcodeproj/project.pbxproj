@@ -163,6 +163,16 @@
 			"isa" = "PBXBuildFile";
 			"fileRef" = "0080FFD10BD697B3DF209586";
 		};
+		"AA1100000000000000000001" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "ios/Sources/Services/ReChordLocalSorting.swift";
+			"sourceTree" = "SOURCE_ROOT";
+		};
+		"AA1100000000000000000002" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "AA1100000000000000000001";
+		};
 		"6EE11DEF86C37D544EA801FE" = {
 			"isa" = "PBXSourcesBuildPhase";
 			"buildActionMask" = 2147483647;
@@ -180,6 +190,7 @@
 				"0ABA179454F1E525A816379C",
 				"099ECCF0A94EDA298693382A",
 				"2585F4C6AED20AE117D8282B",
+				"AA1100000000000000000002",
 			);
 			"runOnlyForDeploymentPostprocessing" = 0;
 		};
