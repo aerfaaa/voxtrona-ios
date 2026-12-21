@@ -862,4 +862,99 @@ final class PlayerTests: XCTestCase {
         XCTAssertFalse(ReChordHomeSections.isRecurring(artist))
         XCTAssertEqual(ReChordHomeSections.key(artist), "feed:UC123:")
     }
+
+
+    func testReChordPlaybackPolicyDecisions() {
+        XCTAssertTrue(ReChordPlaybackResumePolicy.shouldResume(wasPlaying: true, currentlyRequested: true))
+        XCTAssertFalse(ReChordPlaybackResumePolicy.shouldResume(wasPlaying: true, currentlyRequested: false))
+        XCTAssertFalse(ReChordPlaybackResumePolicy.shouldResume(wasPlaying: false, currentlyRequested: true))
+
+        XCTAssertTrue(ReChordCachedFlacReusePolicy.mayReuse(
+            sourceEnabled: true, sourceComplete: true,
+            sourcePermitted: true, renditionMatchesPreference: true
+        ))
+        XCTAssertFalse(ReChordCachedFlacReusePolicy.mayReuse(
+            sourceEnabled: true, sourceComplete: false,
+            sourcePermitted: true, renditionMatchesPreference: true
+        ))
+
+        XCTAssertFalse(ReChordAudioOutputPolicy.shouldUseFloatOutput(
+            requestedMode: .float32, routeKind: .phone, advertisesPCMFloat: true
+        ))
+        XCTAssertTrue(ReChordAudioOutputPolicy.shouldUseFloatOutput(
+            requestedMode: .automatic, routeKind: .bluetooth,
+            advertisesPCMFloat: false, bluetoothCodecBitDepth: 24
+        ))
+        XCTAssertFalse(ReChordAudioOutputPolicy.shouldUseFloatOutput(
+            requestedMode: .pcm16, routeKind: .usb, advertisesPCMFloat: true
+        ))
+        XCTAssertTrue(ReChordAudioOutputPolicy.isUnsafeFloatFLACDecoder(name: "OMX.SEC.FLAC.Decoder"))
+        XCTAssertFalse(ReChordAudioOutputPolicy.isUnsafeFloatFLACDecoder(name: "apple.aac.decoder"))
+
+        XCTAssertEqual(
+            ReChordVersionDisplayAction.forPlayback(isVideo: true, hasCompanionPicture: true),
+            .hidePicture
+        )
+        XCTAssertEqual(
+            ReChordVersionDisplayAction.forPlayback(isVideo: true, hasCompanionPicture: false, preferMusicOnlyActive: true),
+            .hideNativePicture
+        )
+        XCTAssertEqual(
+            ReChordVersionDisplayAction.forPlayback(isVideo: false, hasCompanionPicture: false),
+            .showPicture
+        )
+    }
+
+    func testReChordPlaybackMemoryBudgetMatchesAndroidThresholds() {
+        let constrained = ReChordPlaybackMemoryBudget(heapLimitBytes: 180 * 1_048_576, lowRamDevice: false)
+        XCTAssertTrue(constrained.constrained)
+        XCTAssertTrue(constrained.tightHeap)
+        XCTAssertEqual(constrained.backBufferMs, 5_000)
+        XCTAssertEqual(constrained.browseCacheEntries, 512)
+        XCTAssertEqual(constrained.artworkCacheBytes, 16 * 1_048_576)
+        XCTAssertEqual(constrained.playlistSnapshotCacheEntries, 6)
+        XCTAssertEqual(constrained.analysisResultCacheEntries, 128)
+        XCTAssertEqual(constrained.maxWholeTrackAnalysisSeconds, 720)
+        XCTAssertEqual(constrained.innertubeParsePermits, 2)
+        XCTAssertEqual(constrained.targetBytes(role: .active, underPressure: false), 5 * 1_048_576)
+        XCTAssertEqual(constrained.targetBytes(role: .qualityCheck, underPressure: true), 12 * 1_048_576)
+        XCTAssertEqual(constrained.minimumReadAheadUs(role: .standby), 4_000_000)
+        XCTAssertTrue(constrained.isUnderPressure(usedHeapBytes: 135 * 1_048_576))
+
+        let normal = ReChordPlaybackMemoryBudget(heapLimitBytes: 512 * 1_048_576, lowRamDevice: false)
+        XCTAssertFalse(normal.constrained)
+        XCTAssertFalse(normal.tightHeap)
+        XCTAssertEqual(normal.backBufferMs, 10_000)
+        XCTAssertEqual(normal.artworkCacheBytes, 48 * 1_048_576)
+        XCTAssertEqual(normal.playlistSnapshotCacheEntries, 16)
+        XCTAssertEqual(normal.maxWholeTrackAnalysisSeconds, 1_200)
+        XCTAssertEqual(normal.innertubeParsePermits, 4)
+    }
+
+    func testReChordSleepTimerUsesMonotonicDeadlineAndFade() {
+        var now: Int64 = 10_000
+        let timer = ReChordSleepTimer(monotonicNowMs: { now })
+        XCTAssertFalse(timer.isRunning)
+        timer.start(minutes: 15)
+        XCTAssertEqual(timer.deadlineMs, 910_000)
+        XCTAssertEqual(timer.remainingMs(), 900_000)
+        XCTAssertTrue(timer.isRunning)
+
+        now = 895_000
+        XCTAssertEqual(timer.remainingMs(), 15_000)
+        XCTAssertEqual(ReChordSleepTimer.calculateFadeVolume(remainingMs: 15_000), 0.5, accuracy: 0.0001)
+        XCTAssertEqual(ReChordSleepTimer.calculateFadeVolume(remainingMs: 60_000), 1)
+        XCTAssertEqual(ReChordSleepTimer.calculateFadeVolume(remainingMs: 0), 0)
+        XCTAssertEqual(ReChordSleepTimer.calculateFadeVolume(remainingMs: 1, fadeOutEnabled: false), 1)
+
+        XCTAssertEqual(ReChordSleepTimer.minutesAt(fraction: 0), 5)
+        XCTAssertEqual(ReChordSleepTimer.minutesAt(fraction: 1), 720)
+        XCTAssertEqual(ReChordSleepTimer.fractionOf(minutes: 365), 0.5, accuracy: 0.0001)
+        timer.startAfterTrack()
+        XCTAssertTrue(timer.afterTrack)
+        XCTAssertNil(timer.deadlineMs)
+        XCTAssertNil(timer.minutes)
+        timer.cancel()
+        XCTAssertFalse(timer.isRunning)
+    }
 }
