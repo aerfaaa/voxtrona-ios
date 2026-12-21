@@ -281,6 +281,16 @@
 		};
 			"isa" = "PBXBuildFile";
 		};
+		"A20000000000000000000001" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "ios/Sources/Services/ReChordLocalAlphabet.swift";
+			"sourceTree" = "SOURCE_ROOT";
+		};
+		"A20000000000000000000002" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "A20000000000000000000001";
+		};
 		"6EE11DEF86C37D544EA801FE" = {
 			"isa" = "PBXSourcesBuildPhase";
 			"buildActionMask" = 2147483647;
@@ -299,6 +309,7 @@
 				"099ECCF0A94EDA298693382A",
 				"2585F4C6AED20AE117D8282B",
 				"AA1100000000000000000002",
+				"A20000000000000000000002",
 				"BB2200000000000000000002",
 				"CC3300000000000000000002",
 				"DD4400000000000000000002",
