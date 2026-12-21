@@ -36,7 +36,7 @@ enum ReChordLoopMix {
     static let highPassFromHz = 20.0
     static let highPassToHz = 1_500.0
 
-    enum Check: String, Codable { case lyrics = "LYRICS", mask = "MASK", lyricsAndMask = "LYRICS_AND_MASK" }
+    enum Check: String, Codable, Equatable { case lyrics = "LYRICS", mask = "MASK", lyricsAndMask = "LYRICS_AND_MASK" }
 
     struct Span: Equatable {
         let start: Double
