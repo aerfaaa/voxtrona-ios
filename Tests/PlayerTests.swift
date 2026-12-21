@@ -162,7 +162,37 @@ final class PlayerTests: XCTestCase {
         let corrupt = try JSONDecoder().decode(PlaybackSnapshot.self, from: JSONSerialization.data(withJSONObject: object))
         XCTAssertNil(corrupt.restored(available: [song]) { _ in 30 })
     }
-    func testReChordDurationParserHandlesClockAndHumanFormats() {
+
+    func testReChordArtistSplitterPreservesAtomicArtistNames() {
+        XCTAssertEqual(ReChordLocalArtistSplitter.split("Tyler, The Creator"), ["Tyler, The Creator"])
+        XCTAssertEqual(ReChordLocalArtistSplitter.split("Earth, Wind & Fire"), ["Earth, Wind & Fire"])
+        XCTAssertEqual(ReChordLocalArtistSplitter.split("AC/DC"), ["AC/DC"])
+        XCTAssertEqual(ReChordLocalArtistSplitter.split("K/DA"), ["K/DA"])
+        XCTAssertEqual(ReChordLocalArtistSplitter.split("Yoko Shimomura, ACE"), ["Yoko Shimomura, ACE"])
+    }
+
+    func testReChordArtistSplitterHandlesCollaborationDelimitersAndOrder() {
+        XCTAssertEqual(ReChordLocalArtistSplitter.split("Artist A feat. Artist B"), ["Artist A", "Artist B"])
+        XCTAssertEqual(ReChordLocalArtistSplitter.split("Artist A; Artist B"), ["Artist A", "Artist B"])
+        XCTAssertEqual(ReChordLocalArtistSplitter.split("Artist A / Artist B"), ["Artist A", "Artist B"])
+        XCTAssertEqual(ReChordLocalArtistSplitter.split("Artist A // Artist B"), ["Artist A", "Artist B"])
+        XCTAssertEqual(ReChordLocalArtistSplitter.split("Artist A, Artist B, Artist A"), ["Artist A", "Artist B"])
+        XCTAssertEqual(ReChordLocalArtistSplitter.split("Artist A, Jr."), ["Artist A, Jr."])
+    }
+
+    func testReChordArtistSplitterUsesLibraryProtectedAlbumArtists() {
+        XCTAssertEqual(
+            ReChordLocalArtistSplitter.split("Example, Ensemble feat. Guest", libraryProtected: ["Example, Ensemble"]),
+            ["Example, Ensemble", "Guest"]
+        )
+    }
+
+    func testReChordArtistSplitterTrimsUnbalancedBracketsAndEmptyInput() {
+        XCTAssertEqual(ReChordLocalArtistSplitter.split("(Artist A feat. Artist B"), ["Artist A", "Artist B"])
+        XCTAssertEqual(ReChordLocalArtistSplitter.split(nil), [])
+        XCTAssertEqual(ReChordLocalArtistSplitter.split("   "), [])
+    }
+\n    func testReChordDurationParserHandlesClockAndHumanFormats() {
         XCTAssertEqual(ReChordLocalSorting.parseDurationSeconds("03:45"), 225)
         XCTAssertEqual(ReChordLocalSorting.parseDurationSeconds("1:02:03"), 3723)
         XCTAssertEqual(ReChordLocalSorting.parseDurationSeconds("2 hr 43 min"), 9780)
