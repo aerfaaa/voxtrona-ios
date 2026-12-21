@@ -819,4 +819,47 @@ final class PlayerTests: XCTestCase {
         XCTAssertFalse(ReChordAutomixPerformanceMode.balanced.yieldsToPlayback)
         XCTAssertEqual(ReChordAutomixPerformanceMode.performance.inferenceThreads, 4)
     }
+
+
+    func testReChordHomeSectionsFilterAndOrderLikeAndroid() {
+        let recents = ReChordHomeShelf(title: "Recently Played", items: [
+            .init(title: "A", subtitle: "", thumbnailUrl: nil, videoId: "a", browseId: nil)
+        ])
+        let quick = ReChordHomeShelf(title: "Quick Picks", items: [
+            .init(title: "B", subtitle: "", thumbnailUrl: nil, videoId: "b", browseId: nil)
+        ])
+        let artist = ReChordHomeShelf(title: "Taylor Swift", items: [
+            .init(title: "Song 1", subtitle: "Taylor Swift • Album", thumbnailUrl: nil, videoId: "1", browseId: nil),
+            .init(title: "Song 2", subtitle: "Taylor Swift • Album", thumbnailUrl: nil, videoId: "2", browseId: nil)
+        ])
+        let videos = ReChordHomeShelf(title: "Music Videos", items: [
+            .init(title: "Video", subtitle: "", thumbnailUrl: nil, videoId: "v", browseId: nil)
+        ])
+        let generic = ReChordHomeShelf(title: "For You", items: [
+            .init(title: "One", subtitle: "", thumbnailUrl: nil, videoId: "1", browseId: nil),
+            .init(title: "Two", subtitle: "", thumbnailUrl: nil, videoId: "2", browseId: nil)
+        ])
+        XCTAssertEqual(ReChordHomeSections.key(recents), ReChordHomeSections.recents)
+        XCTAssertFalse(ReChordHomeSections.isRecurring(artist))
+        XCTAssertFalse(ReChordHomeSections.isRecurring(videos))
+        XCTAssertTrue(ReChordHomeSections.isRecurring(generic))
+        XCTAssertEqual(
+            ReChordHomeSections.arrange([quick, generic, artist, videos, recents], overrides: [:]).map(\.title),
+            ["Recently Played", "Quick Picks", "For You"]
+        )
+        XCTAssertFalse(ReChordHomeSections.visible(key: ReChordHomeSections.topSongs, overrides: [:]))
+        XCTAssertTrue(ReChordHomeSections.visible(key: ReChordHomeSections.topSongs, overrides: [ReChordHomeSections.topSongs: true]))
+    }
+
+    func testReChordHomeSectionsRemovedTitlesAndBrowseIdentity() {
+        XCTAssertTrue(ReChordHomeSections.removed(title: " New Albums & Singles "))
+        XCTAssertTrue(ReChordHomeSections.removed(title: "Artist — Album"))
+        XCTAssertFalse(ReChordHomeSections.removed(title: "Listen Again"))
+        let artist = ReChordHomeShelf(
+            title: "Artist Name", items: [],
+            moreBrowseId: "UC123", moreParams: nil
+        )
+        XCTAssertFalse(ReChordHomeSections.isRecurring(artist))
+        XCTAssertEqual(ReChordHomeSections.key(artist), "feed:UC123:")
+    }
 }
