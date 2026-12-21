@@ -203,7 +203,7 @@
 		"DD4400000000000000000002" = {
 			"isa" = "PBXBuildFile";
 			"fileRef" = "DD4400000000000000000001";
-		};"
+		};
 		"EE5500000000000000000001" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.swift";
@@ -213,7 +213,7 @@
 		"EE5500000000000000000002" = {
 			"isa" = "PBXBuildFile";
 			"fileRef" = "EE5500000000000000000001";
-		};6
+		};
 		"FF6600000000000000000001" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.swift";
@@ -223,66 +223,63 @@
 		"FF6600000000000000000002" = {
 			"isa" = "PBXBuildFile";
 			"fileRef" = "FF6600000000000000000001";
-		};E
-		"GG7700000000000000000001" = {
+		};
+		"A10000000000000000000001" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.swift";
 			"path" = "ios/Sources/Services/ReChordTempoPolicy.swift";
 			"sourceTree" = "SOURCE_ROOT";
 		};
-		"GG7700000000000000000002" = {
+		"A10000000000000000000002" = {
 			"isa" = "PBXBuildFile";
-			"fileRef" = "GG7700000000000000000001";
-		};E
-		"HH8800000000000000000001" = {
+			"fileRef" = "A10000000000000000000001";
+		};
+		"A10000000000000000000003" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.swift";
 			"path" = "ios/Sources/Services/ReChordTrackAnalysis.swift";
 			"sourceTree" = "SOURCE_ROOT";
 		};
-		"HH8800000000000000000002" = {
+		"A10000000000000000000004" = {
 			"isa" = "PBXBuildFile";
-			"fileRef" = "HH8800000000000000000001";
-		};1
-		"II9900000000000000000001" = {
+			"fileRef" = "A10000000000000000000003";
+		};
+		"A10000000000000000000005" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.swift";
 			"path" = "ios/Sources/Services/ReChordTransitionPolicy.swift";
 			"sourceTree" = "SOURCE_ROOT";
 		};
-		"II9900000000000000000002" = {
+		"A10000000000000000000006" = {
 			"isa" = "PBXBuildFile";
-			"fileRef" = "II9900000000000000000001";
-		};1
-		"JJAA00000000000000000001" = {
+			"fileRef" = "A10000000000000000000005";
+		};
+		"A10000000000000000000007" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.swift";
 			"path" = "ios/Sources/Services/ReChordAnalysisSupport.swift";
 			"sourceTree" = "SOURCE_ROOT";
 		};
-		"JJAA00000000000000000002" = {
+		"A10000000000000000000008" = {
 			"isa" = "PBXBuildFile";
-			"fileRef" = "JJAA00000000000000000001";
-		};D
-		"KKBB00000000000000000001" = {
+			"fileRef" = "A10000000000000000000007";
+		};
+		"A10000000000000000000009" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.swift";
 			"path" = "ios/Sources/Services/ReChordLoopMix.swift";
 			"sourceTree" = "SOURCE_ROOT";
 		};
-		"KKBB00000000000000000002" = {
+		"A10000000000000000000010" = {
 			"isa" = "PBXBuildFile";
-			"fileRef" = "KKBB00000000000000000001";
-		};E
-		"LLCC00000000000000000001" = {
+			"fileRef" = "A10000000000000000000009";
+		};
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.swift";
 			"path" = "ios/Sources/Services/ReChordLoopMix.swift";
 			"sourceTree" = "SOURCE_ROOT";
 		};
-		"LLCC00000000000000000002" = {
 			"isa" = "PBXBuildFile";
-			"fileRef" = "LLCC00000000000000000001";
 		};
 		"6EE11DEF86C37D544EA801FE" = {
 			"isa" = "PBXSourcesBuildPhase";
@@ -307,21 +304,20 @@
 				"DD4400000000000000000002",
 				"EE5500000000000000000002",
 				"FF6600000000000000000002",
-				"GG7700000000000000000002",
-				"HH8800000000000000000002",
-				"II9900000000000000000002",
-				"JJAA00000000000000000002",
-				"KKBB00000000000000000002",
-				"LLCC00000000000000000002",
-				"MMDD00000000000000000002",
-				"MMDD00000000000000000004",
-				"MMDD00000000000000000006",
-				"MMDD00000000000000000008",
-				"MMDD00000000000000000010",
-				"NNNN00000000000000000002",
-				"OOOO00000000000000000002",
-				"PPPP00000000000000000002",
-				"QQQQ00000000000000000002",
+				"A10000000000000000000002",
+				"A10000000000000000000004",
+				"A10000000000000000000006",
+				"A10000000000000000000008",
+				"A10000000000000000000010",
+				"A10000000000000000000013",
+				"A10000000000000000000014",
+				"A10000000000000000000015",
+				"A10000000000000000000016",
+				"A10000000000000000000017",
+				"A10000000000000000000018",
+				"A10000000000000000000019",
+				"A10000000000000000000020",
+				"A10000000000000000000021",
 			);
 			"runOnlyForDeploymentPostprocessing" = 0;
 		};
@@ -784,26 +780,25 @@
 				"DD4400000000000000000001",
 				"EE5500000000000000000001",
 				"FF6600000000000000000001",
-				"GG7700000000000000000001",
-				"HH8800000000000000000001",
-				"II9900000000000000000001",
-				"JJAA00000000000000000001",
-				"KKBB00000000000000000001",
-				"LLCC00000000000000000001",
+				"A10000000000000000000001",
+				"A10000000000000000000003",
+				"A10000000000000000000005",
+				"A10000000000000000000007",
+				"A10000000000000000000009",
 				"C38D640BDB06CE1D28466892",
 				"13C5AAA26FFFEF44BA5869F9",
 				"0C28EF0BB14C3F19C8306599",
 				"ECF1EEABE7C33DC425F03E13",
 				"FBDC4F23F93125BBEEAE800C",
-				"MMDD00000000000000000001",
-				"MMDD00000000000000000003",
-				"MMDD00000000000000000005",
-				"MMDD00000000000000000007",
-				"MMDD00000000000000000009",
-				"NNNN00000000000000000001",
-				"OOOO00000000000000000001",
-				"PPPP00000000000000000001",
-				"QQQQ00000000000000000001",
+				"A10000000000000000000022",
+				"A10000000000000000000023",
+				"A10000000000000000000024",
+				"A10000000000000000000025",
+				"A10000000000000000000026",
+				"A10000000000000000000027",
+				"A10000000000000000000028",
+				"A10000000000000000000029",
+				"A10000000000000000000030",
 			);
 			"sourceTree" = "<group>";
 		};
@@ -864,99 +859,99 @@
 			);
 		};
 
-		"MMDD00000000000000000001" = {
+		"A10000000000000000000022" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.swift";
 			"path" = "ios/Sources/Services/ReChordTrackActionPolicy.swift";
 			"sourceTree" = "SOURCE_ROOT";
 		};
-		"MMDD00000000000000000002" = {
+		"A10000000000000000000013" = {
 			"isa" = "PBXBuildFile";
-			"fileRef" = "MMDD00000000000000000001";
+			"fileRef" = "A10000000000000000000022";
 		};
 
-		"MMDD00000000000000000003" = {
+		"A10000000000000000000023" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.swift";
 			"path" = "ios/Sources/Services/ReChordAutomixPerformanceMode.swift";
 			"sourceTree" = "SOURCE_ROOT";
 		};
-		"MMDD00000000000000000004" = {
+		"A10000000000000000000014" = {
 			"isa" = "PBXBuildFile";
-			"fileRef" = "MMDD00000000000000000003";
+			"fileRef" = "A10000000000000000000023";
 		};
 
-		"MMDD00000000000000000005" = {
+		"A10000000000000000000024" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.swift";
 			"path" = "ios/Sources/Services/ReChordJamInvite.swift";
 			"sourceTree" = "SOURCE_ROOT";
 		};
-		"MMDD00000000000000000006" = {
+		"A10000000000000000000015" = {
 			"isa" = "PBXBuildFile";
-			"fileRef" = "MMDD00000000000000000005";
+			"fileRef" = "A10000000000000000000024";
 		};
 
-		"MMDD00000000000000000007" = {
+		"A10000000000000000000025" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.swift";
 			"path" = "ios/Sources/Services/ReChordServerClock.swift";
 			"sourceTree" = "SOURCE_ROOT";
 		};
-		"MMDD00000000000000000008" = {
+		"A10000000000000000000016" = {
 			"isa" = "PBXBuildFile";
-			"fileRef" = "MMDD00000000000000000007";
+			"fileRef" = "A10000000000000000000025";
 		};
 
-		"MMDD00000000000000000009" = {
+		"A10000000000000000000026" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.swift";
 			"path" = "ios/Sources/Services/ReChordPartyModels.swift";
 			"sourceTree" = "SOURCE_ROOT";
 		};
-		"MMDD00000000000000000010" = {
+		"A10000000000000000000017" = {
 			"isa" = "PBXBuildFile";
-			"fileRef" = "MMDD00000000000000000009";
+			"fileRef" = "A10000000000000000000026";
 		};
-		"NNNN00000000000000000001" = {
+		"A10000000000000000000027" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.swift";
 			"path" = "ios/Sources/Services/ReChordHomeSections.swift";
 			"sourceTree" = "SOURCE_ROOT";
 		};
-		"NNNN00000000000000000002" = {
+		"A10000000000000000000018" = {
 			"isa" = "PBXBuildFile";
-			"fileRef" = "NNNN00000000000000000001";
+			"fileRef" = "A10000000000000000000027";
 		};
-		"OOOO00000000000000000001" = {
+		"A10000000000000000000028" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.swift";
 			"path" = "ios/Sources/Services/ReChordPlaybackPolicies.swift";
 			"sourceTree" = "SOURCE_ROOT";
 		};
-		"OOOO00000000000000000002" = {
+		"A10000000000000000000019" = {
 			"isa" = "PBXBuildFile";
-			"fileRef" = "OOOO00000000000000000001";
+			"fileRef" = "A10000000000000000000028";
 		};
-		"PPPP00000000000000000001" = {
+		"A10000000000000000000029" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.swift";
 			"path" = "ios/Sources/Services/ReChordSleepTimer.swift";
 			"sourceTree" = "SOURCE_ROOT";
 		};
-		"PPPP00000000000000000002" = {
+		"A10000000000000000000020" = {
 			"isa" = "PBXBuildFile";
-			"fileRef" = "PPPP00000000000000000001";
+			"fileRef" = "A10000000000000000000029";
 		};
-		"QQQQ00000000000000000001" = {
+		"A10000000000000000000030" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.swift";
 			"path" = "ios/Sources/Services/ReChordTopPicks.swift";
 			"sourceTree" = "SOURCE_ROOT";
 		};
-		"QQQQ00000000000000000002" = {
+		"A10000000000000000000021" = {
 			"isa" = "PBXBuildFile";
-			"fileRef" = "QQQQ00000000000000000001";
+			"fileRef" = "A10000000000000000000030";
 		};
 	};
 	"rootObject" = "98F54143AB4E86B28C3AFEE0";
