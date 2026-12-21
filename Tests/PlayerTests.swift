@@ -949,7 +949,7 @@ final class PlayerTests: XCTestCase {
 
         XCTAssertEqual(ReChordSleepTimer.minutesAt(fraction: 0), 5)
         XCTAssertEqual(ReChordSleepTimer.minutesAt(fraction: 1), 720)
-        XCTAssertEqual(ReChordSleepTimer.fractionOf(minutes: 365), 0.5, accuracy: 0.0001)
+        XCTAssertEqual(ReChordSleepTimer.fractionOf(minutes: 362), 357.0 / 715.0, accuracy: 0.0001)
         timer.startAfterTrack()
         XCTAssertTrue(timer.afterTrack)
         XCTAssertNil(timer.deadlineMs)
