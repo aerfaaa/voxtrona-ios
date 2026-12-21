@@ -406,4 +406,44 @@ final class PlayerTests: XCTestCase {
         XCTAssertEqual(inverse.map(positionMs: 11_000), 9_000)
         XCTAssertThrowsError(try ReChordVersionTimeMap(segments: []))
     }
+
+
+    func testReChordAnalysisStateAndSmartAnalysisDefaults() {
+        let state = ReChordSmartAnalysis()
+        XCTAssertEqual(state.current, .waiting)
+        XCTAssertEqual(state.next, .waiting)
+        XCTAssertEqual(ReChordTrackAnalysisState.allCases.count, 5)
+    }
+
+    func testReChordMixDeckCopyHelpersPreserveUnchangedState() {
+        let deck = ReChordMixDeck(
+            title: "Track", artist: "Artist", artworkURL: nil, bpm: 120,
+            key: "C major", durationMs: 180_000, waveStart: 10, waveEnd: 30,
+            analysing: true, decoding: false
+        )
+        XCTAssertEqual(deck.withDecoding(false), deck)
+        let decoding = deck.withDecoding(true)
+        XCTAssertTrue(decoding.decoding)
+        XCTAssertTrue(decoding.analysing)
+        let wave = deck.withWave(low: [0.1, 0.2], mid: [0.3], high: [0.4], start: 12, end: 28)
+        XCTAssertEqual(wave.low, [0.1, 0.2])
+        XCTAssertEqual(wave.waveStart, 12)
+        XCTAssertEqual(wave.waveEnd, 28)
+    }
+
+    func testReChordMixTransitionViewDeckReplacementPreservesTiming() {
+        let first = ReChordMixDeck(title: "A", artist: "X", artworkURL: nil, bpm: 120, key: "", durationMs: 100_000, waveStart: 0, waveEnd: 20)
+        let second = ReChordMixDeck(title: "B", artist: "Y", artworkURL: nil, bpm: 122, key: "", durationMs: 110_000, waveStart: 0, waveEnd: 20)
+        let view = ReChordMixTransitionView(
+            outgoing: first, incoming: second, outStart: 80, outEnd: 95,
+            inStart: 5, inEnd: 20, beats: 8, beatMarks: [0, 0.5, 1],
+            fadeOut: [1, 0], fadeIn: [0, 1], bassSwapAt: 0.7
+        )
+        let replacement = view.withDecks(outgoing: second, incoming: first)
+        XCTAssertEqual(replacement.outStart, 80)
+        XCTAssertEqual(replacement.outEnd, 95)
+        XCTAssertEqual(replacement.beats, 8)
+        XCTAssertEqual(replacement.bassSwapAt, 0.7)
+        XCTAssertEqual(replacement.outgoing.title, "B")
+    }
 }
