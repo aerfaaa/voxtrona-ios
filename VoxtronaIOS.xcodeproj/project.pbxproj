@@ -855,9 +855,6 @@
 				"56E4B0850ACA00673D50096C",
 			);
 		};
-	};
-	"rootObject" = "98F54143AB4E86B28C3AFEE0";
-}
 
 		"MMDD00000000000000000001" = {
 			"isa" = "PBXFileReference";
@@ -913,3 +910,6 @@
 			"isa" = "PBXBuildFile";
 			"fileRef" = "MMDD00000000000000000009";
 		};
+	};
+	"rootObject" = "98F54143AB4E86B28C3AFEE0";
+}
