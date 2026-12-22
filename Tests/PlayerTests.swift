@@ -1055,4 +1055,34 @@ final class PlayerTests: XCTestCase {
         XCTAssertEqual(alphabet.label("#Playlist"), "#")
     }
 
+
+    func testReChordAudioFileFormatExtensionAndPlayableClassification() {
+        XCTAssertEqual(ReChordAudioFileFormats.extensionOf("/Music/Album/Track.FLAC"), "flac")
+        XCTAssertEqual(ReChordAudioFileFormats.extensionOf("C:\\Music\\Track.M4A"), "m4a")
+        XCTAssertEqual(ReChordAudioFileFormats.extensionOf("Track"), "")
+        XCTAssertTrue(ReChordAudioFileFormats.isAudioFileName("song.opus"))
+        XCTAssertFalse(ReChordAudioFileFormats.isAudioFileName("movie.mp4.backup"))
+        XCTAssertTrue(ReChordAudioFileFormats.possibleVideoExtensions.contains("mp4"))
+        XCTAssertFalse(ReChordAudioFileFormats.remoteAudioExtensions.contains("mp4"))
+    }
+
+    func testReChordAudioFileFormatLosslessDetectionAndDisplayLabels() {
+        XCTAssertTrue(ReChordAudioFileFormats.isLossless(extension: "m4a", codec: " alac "))
+        XCTAssertTrue(ReChordAudioFileFormats.isLossless(extension: ".FLAC"))
+        XCTAssertTrue(ReChordAudioFileFormats.isLossless(extension: "mp3", isLosslessHint: true))
+        XCTAssertFalse(ReChordAudioFileFormats.isLossless(extension: "mp3", codec: "AAC"))
+        XCTAssertEqual(ReChordAudioFileFormats.displayFormat(extension: "m4a", codec: "alac"), "ALAC")
+        XCTAssertEqual(ReChordAudioFileFormats.displayFormat(extension: "mka", codec: "flac"), "FLAC")
+        XCTAssertEqual(ReChordAudioFileFormats.displayFormat(extension: "mka", codec: "opus"), "MKA")
+        XCTAssertEqual(ReChordAudioFileFormats.displayFormat(extension: "aif"), "AIFF")
+        XCTAssertEqual(ReChordAudioFileFormats.displayFormat(extension: nil, codec: "flac"), "FLAC")
+    }
+
+    func testReChordAudioFileFormatWatchedAndDirectURIExtensions() {
+        XCTAssertTrue(ReChordAudioFileFormats.watchedMediaExtensions.contains("m3u8"))
+        XCTAssertTrue(ReChordAudioFileFormats.watchedMediaExtensions.contains("flac"))
+        XCTAssertTrue(ReChordAudioFileFormats.directFileURIExtensions.contains("dsf"))
+        XCTAssertFalse(ReChordAudioFileFormats.directFileURIExtensions.contains("mp3"))
+    }
+
 }
