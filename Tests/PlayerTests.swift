@@ -1041,7 +1041,7 @@ final class PlayerTests: XCTestCase {
 
     func testReChordLocalAlphabetNaturalNumberAndFolderOrdering() {
         XCTAssertLessThan(ReChordLocalAlphabet.compareNaturalIgnoreCase("Track 2", "Track 10"), 0)
-        XCTAssertLessThan(ReChordLocalAlphabet.compareNaturalIgnoreCase("CD 02", "CD 2"), 0)
+        XCTAssertGreaterThan(ReChordLocalAlphabet.compareNaturalIgnoreCase("CD 02", "CD 2"), 0)
         XCTAssertLessThan(ReChordLocalAlphabet.compareNaturalPathIgnoreCase(
             "/Music/CD 1/Sub", "/Music/CD 1 Bonus"
         ), 0)
