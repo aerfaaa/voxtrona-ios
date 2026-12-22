@@ -11,7 +11,7 @@
 // data version; that platform boundary is recorded in the port ledger.
 import Foundation
 
-enum ReChordLocalAlphabet {
+struct ReChordLocalAlphabet {
     enum ScriptGroup: Int, CaseIterable {
         case symbol
         case latin
