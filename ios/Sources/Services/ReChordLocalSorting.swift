@@ -796,3 +796,60 @@ enum ReChordLocalReleaseIdentity {
         return result
     }
 }
+
+
+struct ReChordLocalHubCountInput: Equatable {
+    let songID: UUID
+    let albumTitle: String?
+    let albumRoot: String
+    let artist: String
+    let albumArtist: String?
+}
+
+enum ReChordLocalHubCounts {
+    /// Mirrors LocalGroups.hubAlbumCountsOf without constructing UI groups or
+    /// artwork. Release buckets use the exact same release-key function as albums.
+    static func counts(for songs: [ReChordLocalHubCountInput]) -> (albums: Int, albumArtists: Int) {
+        guard !songs.isEmpty else { return (0, 0) }
+        let identities = songs.map {
+            ReChordReleaseIdentityInput(
+                songID: $0.songID, albumTitle: $0.albumTitle,
+                albumRoot: $0.albumRoot, albumArtist: $0.albumArtist
+            )
+        }
+        let keys = ReChordLocalReleaseIdentity.releaseKeys(for: identities)
+        var albums = Set<String>()
+        var buckets: [String: [ReChordLocalHubCountInput]] = [:]
+
+        for song in songs {
+            let key = keys[song.songID] ?? "untagged"
+            if let title = song.albumTitle?.trimmingCharacters(in: .whitespacesAndNewlines),
+               !title.isEmpty, key != "untagged" {
+                albums.insert(key)
+            }
+            if key != "untagged" {
+                buckets[key, default: []].append(song)
+            }
+        }
+
+        var creditByRelease: [String: String] = [:]
+        for (key, group) in buckets {
+            creditByRelease[key] = ReChordLocalAlbumCredit.resolve(
+                group.map { ReChordLocalTrackCredit(artist: $0.artist, albumArtist: $0.albumArtist) }
+            )
+        }
+
+        var albumArtists = Set<String>()
+        for song in songs {
+            let explicit = ReChordLocalAlbumCredit.normalize(song.albumArtist)
+            let key = keys[song.songID] ?? "untagged"
+            let resolved = key == "untagged" ? "" : creditByRelease[key] ?? ""
+            let credit = (explicit ?? (resolved.isEmpty ? song.artist : resolved))
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            if !credit.isEmpty {
+                albumArtists.insert(credit.lowercased(with: Locale(identifier: "en_US_POSIX")))
+            }
+        }
+        return (albums.count, albumArtists.count)
+    }
+}
