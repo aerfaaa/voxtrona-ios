@@ -547,16 +547,16 @@ final class PlayerTests: XCTestCase {
                 ReChordMixCandidate(time: 4, score: 0.8, type: "main_drop"),
                 ReChordMixCandidate(time: 2, score: 0.8, type: "pickup")
             ],
+            mixOutCandidates: [
+                ReChordMixCandidate(time: 10, score: 0.95, type: "energy_cliff"),
+                ReChordMixCandidate(time: 20, score: 0.9, type: "outro_start")
+            ],
             energyCurve: [
                 ReChordEnergySample(time: 0, energy: 0),
                 ReChordEnergySample(time: 10, energy: 1),
                 ReChordEnergySample(time: 20, energy: 1),
                 ReChordEnergySample(time: 30, energy: 0),
                 ReChordEnergySample(time: 40, energy: 0)
-            ],
-            mixOutCandidates: [
-                ReChordMixCandidate(time: 10, score: 0.95, type: "energy_cliff"),
-                ReChordMixCandidate(time: 20, score: 0.9, type: "outro_start")
             ]
         )
         let mixIns = ReChordTransitionPolicy.rankMixInCandidates(analysis)
