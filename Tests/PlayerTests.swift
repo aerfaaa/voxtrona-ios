@@ -547,6 +547,7 @@ final class PlayerTests: XCTestCase {
                 ReChordMixCandidate(time: 4, score: 0.8, type: "main_drop"),
                 ReChordMixCandidate(time: 2, score: 0.8, type: "pickup")
             ],
+            mixOutCandidates: [],
             energyCurve: [
                 ReChordEnergySample(time: 0, energy: 0),
                 ReChordEnergySample(time: 10, energy: 1),
@@ -1169,16 +1170,16 @@ final class PlayerTests: XCTestCase {
 
     func testReChordTransitionPlannerIncomingStartPointFallbackOrder() {
         let audible = ReChordTrackAnalysis(
+            firstBeat: 4.0,
             audibleStartTime: 2.0,
-            pickupTime: 3.0,
-            firstBeat: 4.0
+            pickupTime: 3.0
         )
         XCTAssertEqual(ReChordTransitionPlannerSupport.incomingStartPoint(audible), 2.0)
 
         let pickup = ReChordTrackAnalysis(
+            firstBeat: 4.0,
             audibleStartTime: -1,
-            pickupTime: 3.0,
-            firstBeat: 4.0
+            pickupTime: 3.0
         )
         XCTAssertEqual(ReChordTransitionPlannerSupport.incomingStartPoint(pickup), 3.0)
 
