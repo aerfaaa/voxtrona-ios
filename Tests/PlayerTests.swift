@@ -1279,4 +1279,56 @@ final class PlayerTests: XCTestCase {
     }
 
 
+
+    func testReChordTransitionPlannerGeneralIncomingCueUsesRankedCandidatesFirst() {
+        let analysis = ReChordTrackAnalysis(
+            bpm: 120,
+            downbeats: [4, 8, 12],
+            mixInTime: 4,
+            mixInCandidates: [
+                ReChordMixCandidate(time: 8, score: 0.9, type: "main_drop"),
+                ReChordMixCandidate(time: 12, score: 0.1, type: "pickup")
+            ]
+        )
+        XCTAssertEqual(
+            ReChordTransitionPlannerSupport.incomingCuePoint(analysis: analysis),
+            8
+        )
+        XCTAssertEqual(
+            ReChordTransitionPlannerSupport.incomingCuePoint(analysis: analysis, latest: 7),
+            4
+        )
+    }
+
+    func testReChordTransitionPlannerGeneralIncomingCueUsesIntroAndDownbeatFallbacks() {
+        let intro = ReChordTrackAnalysis(
+            duration: 180,
+            introEndTime: 5,
+            downbeats: [4, 8, 12]
+        )
+        XCTAssertEqual(ReChordTransitionPlannerSupport.incomingCuePoint(analysis: intro), 8)
+
+        let phrase = ReChordTrackAnalysis(phraseBoundaries: [0, 12])
+        XCTAssertEqual(ReChordTransitionPlannerSupport.incomingCuePoint(analysis: phrase), 12)
+
+        let downbeats = ReChordTrackAnalysis(downbeats: [0, 1, 2, 3, 4, 5, 6, 7, 8])
+        XCTAssertEqual(ReChordTransitionPlannerSupport.incomingCuePoint(analysis: downbeats), 8)
+
+        let empty = ReChordTrackAnalysis()
+        XCTAssertEqual(ReChordTransitionPlannerSupport.incomingCuePoint(analysis: empty), 0)
+    }
+
+    func testReChordTransitionPlannerGeneralIncomingCueClampsToLatestDownbeat() {
+        let analysis = ReChordTrackAnalysis(
+            duration: 180,
+            introEndTime: 20,
+            downbeats: [4, 8, 12, 16, 20, 24]
+        )
+        XCTAssertEqual(
+            ReChordTransitionPlannerSupport.incomingCuePoint(analysis: analysis, latest: 15),
+            12
+        )
+    }
+
+
 }
