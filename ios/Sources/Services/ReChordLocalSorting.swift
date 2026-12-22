@@ -832,10 +832,26 @@ enum ReChordLocalHubCounts {
             }
         }
 
+        // LocalGroups.effectiveAlbumArtistsFor builds this protection set from
+        // each row's effective album artist (explicit ALBUMARTIST, else artist).
+        // Without it, atomic comma-band names such as "Tyler, The Creator" are
+        // split into separate credits and can be merged with an unrelated "Tyler".
+        let libraryProtected = Set(songs.compactMap { song -> String? in
+            guard let value = ReChordLocalAlbumCredit.normalize(song.albumArtist.isEmpty ? song.artist : song.albumArtist),
+                  value != ReChordLocalAlbumCredit.variousArtists,
+                  (value.contains(",") || value.contains("/")),
+                  !value.contains(";"),
+                  !value.localizedCaseInsensitiveContains("feat."),
+                  !value.localizedCaseInsensitiveContains("ft."),
+                  !value.localizedCaseInsensitiveContains("featuring") else { return nil }
+            return value
+        })
+
         var creditByRelease: [String: String] = [:]
         for (key, group) in buckets {
             creditByRelease[key] = ReChordLocalAlbumCredit.resolve(
-                group.map { ReChordLocalTrackCredit(artist: $0.artist, albumArtist: $0.albumArtist) }
+                group.map { ReChordLocalTrackCredit(artist: $0.artist, albumArtist: $0.albumArtist) },
+                libraryProtected: libraryProtected
             )
         }
 
