@@ -57,7 +57,8 @@ enum LibraryFiles {
         }
         let title = await string(.commonIdentifierTitle) ?? source.deletingPathExtension().lastPathComponent
         let artist = await string(.commonIdentifierArtist) ?? "Unknown artist"
-        let albumArtist = await string(.iTunesMetadataAlbumArtist) ?? artist
+        // Keep a missing ALBUMARTIST tag empty; ReChord infers credits across the release.
+        let albumArtist = await string(.iTunesMetadataAlbumArtist) ?? ""
         let album = await string(.commonIdentifierAlbumName) ?? "Unknown album"
         let genre = await string(.id3MetadataContentType) ?? "Unknown genre"
         let commonReleaseDate = await string(.commonIdentifierCreationDate)
@@ -77,7 +78,7 @@ enum LibraryFiles {
         let song = Song(title: title, artist: artist, album: album, genre: genre, filename: source.lastPathComponent, storedName: name,
                         folder: source.deletingLastPathComponent().lastPathComponent, digest: hash,
                         duration: Double(file.length) / rate, bytes: (attributes[.size] as? NSNumber)?.int64Value ?? 0,
-                        artwork: compactArtwork(art ?? nil), albumArtist: albumArtist, releaseYear: releaseYear, trackNumber: trackNumber, discNumber: discNumber)
+                        artwork: compactArtwork(art ?? nil), albumArtist: albumArtist, releaseYear: releaseYear, trackNumber: trackNumber, discNumber: discNumber, sourcePath: source.path)
         if let lyrics = await string(.id3MetadataUnsynchronizedLyric) {
             song.lyrics = lyrics
         } else if let lyrics = await string(.iTunesMetadataLyrics) {
