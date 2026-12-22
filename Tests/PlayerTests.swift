@@ -209,6 +209,14 @@ final class PlayerTests: XCTestCase {
         XCTAssertEqual(ReChordLocalArtistSplitter.split("Artist A, Jr."), ["Artist A, Jr."])
     }
 
+    func testReChordArtistSplitterLearnsOnlyExplicitAlbumArtistTags() {
+        let untagged = makeReChordTestSong("One", artist: "Tyler, The Creator")
+        let tagged = makeReChordTestSong("Two", artist: "Example", albumArtist: "Earth, Wind & Fire")
+        let protected = ReChordLocalArtistSplitter.protectedNamesFromLibrary([untagged, tagged])
+        XCTAssertFalse(protected.contains("Tyler, The Creator"))
+        XCTAssertTrue(protected.contains("Earth, Wind & Fire"))
+    }
+
     func testReChordArtistSplitterUsesLibraryProtectedAlbumArtists() {
         XCTAssertEqual(
             ReChordLocalArtistSplitter.split("Example, Ensemble feat. Guest", libraryProtected: ["Example, Ensemble"]),
