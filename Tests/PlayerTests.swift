@@ -1467,7 +1467,8 @@ final class PlayerTests: XCTestCase {
             ReChordReleaseIdentityInput(songID: unknown, albumTitle: "Greatest Hits", albumRoot: "/Music/Mix", albumArtist: nil)
         ])
         XCTAssertNotEqual(keys[queen], keys[bonJovi])
-        XCTAssertEqual(keys[unknown], keys[bonJovi])
+        XCTAssertNotEqual(keys[unknown], keys[bonJovi])
+        XCTAssertNotEqual(keys[unknown], keys[queen])
     }
 
     func testReChordReleaseIdentitySeparatesDifferentRootsAndUntaggedAlbums() {
