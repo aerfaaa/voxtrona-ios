@@ -140,7 +140,7 @@ enum ReChordHomeSections {
         case "from your library", "từ thư viện của bạn", "ライブラリから":
             return "feed:from your library"
         default:
-            let browse = shelf.moreBrowseId.map { "($0):(shelf.moreParams ?? "")" }
+            let browse = shelf.moreBrowseId.map { "\($0):\(shelf.moreParams ?? \"\")" }
             return "feed:" + (browse ?? title)
         }
     }
