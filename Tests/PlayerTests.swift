@@ -1483,4 +1483,44 @@ final class PlayerTests: XCTestCase {
     }
 
 
+
+    func testReChordLocalHubCountsDeduplicateAlbumsAndAlbumArtists() {
+        let songs = [
+            ReChordLocalHubCountInput(songID: UUID(), albumTitle: "Album", albumRoot: "/Music/A", artist: "Artist", albumArtist: nil),
+            ReChordLocalHubCountInput(songID: UUID(), albumTitle: " album ", albumRoot: "/Music/A", artist: "Artist", albumArtist: nil),
+            ReChordLocalHubCountInput(songID: UUID(), albumTitle: "Other", albumRoot: "/Music/B", artist: "Other Artist", albumArtist: nil),
+            ReChordLocalHubCountInput(songID: UUID(), albumTitle: nil, albumRoot: "/Music/A", artist: "Solo", albumArtist: nil)
+        ]
+        let counts = ReChordLocalHubCounts.counts(for: songs)
+        XCTAssertEqual(counts.albums, 2)
+        XCTAssertEqual(counts.albumArtists, 3)
+    }
+
+    func testReChordLocalHubCountsSplitSameNamedReleasesByMultipleExplicitArtists() {
+        let songs = [
+            ReChordLocalHubCountInput(songID: UUID(), albumTitle: "Greatest Hits", albumRoot: "/Music", artist: "Queen", albumArtist: "Queen"),
+            ReChordLocalHubCountInput(songID: UUID(), albumTitle: "Greatest Hits", albumRoot: "/Music", artist: "Bon Jovi", albumArtist: "Bon Jovi")
+        ]
+        let counts = ReChordLocalHubCounts.counts(for: songs)
+        XCTAssertEqual(counts.albums, 2)
+        XCTAssertEqual(counts.albumArtists, 2)
+    }
+
+    func testReChordLocalHubCountsVariousArtistsCompilation() {
+        let songs = [
+            ReChordLocalHubCountInput(songID: UUID(), albumTitle: "Compilation", albumRoot: "/Music", artist: "Artist One", albumArtist: "Various Artists"),
+            ReChordLocalHubCountInput(songID: UUID(), albumTitle: "Compilation", albumRoot: "/Music", artist: "Artist Two", albumArtist: "Various Artists")
+        ]
+        let counts = ReChordLocalHubCounts.counts(for: songs)
+        XCTAssertEqual(counts.albums, 1)
+        XCTAssertEqual(counts.albumArtists, 1)
+    }
+
+    func testReChordLocalHubCountsEmptyLibrary() {
+        let counts = ReChordLocalHubCounts.counts(for: [])
+        XCTAssertEqual(counts.albums, 0)
+        XCTAssertEqual(counts.albumArtists, 0)
+    }
+
+
 }
