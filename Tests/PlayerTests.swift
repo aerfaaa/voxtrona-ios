@@ -1190,4 +1190,22 @@ final class PlayerTests: XCTestCase {
         )
     }
 
+    func testReChordTransitionPlannerSpokenWordDetection() {
+        XCTAssertTrue(ReChordTransitionPlannerSupport.isSpokenOrLive(title: "Episode 12"))
+        XCTAssertTrue(ReChordTransitionPlannerSupport.isSpokenOrLive(title: "My PODCAST"))
+        XCTAssertTrue(ReChordTransitionPlannerSupport.isSpokenOrLive(title: "Song", artist: "Audiobook narrator"))
+        XCTAssertTrue(ReChordTransitionPlannerSupport.isSpokenOrLive(title: "Song", album: "Concert recording"))
+        XCTAssertFalse(ReChordTransitionPlannerSupport.isSpokenOrLive(title: "Concertina"))
+    }
+
+    func testReChordTransitionPlannerExplicitLiveLabels() {
+        XCTAssertTrue(ReChordTransitionPlannerSupport.isSpokenOrLive(title: "Song (Live)"))
+        XCTAssertTrue(ReChordTransitionPlannerSupport.isSpokenOrLive(title: "Song - Live at Wembley"))
+        XCTAssertTrue(ReChordTransitionPlannerSupport.isSpokenOrLive(title: "Song", album: "Live: At The Hall"))
+        XCTAssertTrue(ReChordTransitionPlannerSupport.isSpokenOrLive(title: "Song [Acoustic Live]"))
+        XCTAssertFalse(ReChordTransitionPlannerSupport.isSpokenOrLive(title: "Live It Up"))
+        XCTAssertFalse(ReChordTransitionPlannerSupport.isSpokenOrLive(title: "Song", artist: "Live"))
+        XCTAssertFalse(ReChordTransitionPlannerSupport.isSpokenOrLive(title: "Song", album: "Alive"))
+    }
+
 }
