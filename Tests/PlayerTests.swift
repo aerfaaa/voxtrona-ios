@@ -1423,6 +1423,37 @@ final class PlayerTests: XCTestCase {
         XCTAssertEqual(song.url.lastPathComponent, "stored.flac")
     }
 
+    func testReChordAlbumCreditPrefersConsistentExplicitAlbumArtistTags() {
+        let tracks = [
+            ReChordLocalTrackCredit(artist: "Track One Artist", albumArtist: "Album Artist"),
+            ReChordLocalTrackCredit(artist: "Track Two Artist", albumArtist: " album artist ")
+        ]
+        XCTAssertEqual(ReChordLocalAlbumCredit.resolve(tracks), "Album Artist")
+    }
+
+    func testReChordAlbumCreditResolvesCollaborationIntersectionAndCompilation() {
+        let soloCollaboration = [
+            ReChordLocalTrackCredit(artist: "Bruno Mars", albumArtist: nil),
+            ReChordLocalTrackCredit(artist: "Bruno Mars feat. Cardi B", albumArtist: nil)
+        ]
+        XCTAssertEqual(ReChordLocalAlbumCredit.resolve(soloCollaboration), "Bruno Mars")
+
+        let compilation = [
+            ReChordLocalTrackCredit(artist: "Artist One", albumArtist: nil),
+            ReChordLocalTrackCredit(artist: "Artist Two", albumArtist: nil)
+        ]
+        XCTAssertEqual(ReChordLocalAlbumCredit.resolve(compilation), ReChordLocalAlbumCredit.variousArtists)
+    }
+
+    func testReChordAlbumCreditNormalizesVariousArtistAliases() {
+        XCTAssertEqual(
+            ReChordLocalAlbumCredit.resolve([
+                ReChordLocalTrackCredit(artist: "Artist One", albumArtist: "V.A.")
+            ]),
+            ReChordLocalAlbumCredit.variousArtists
+        )
+    }
+
     func testReChordSearchMatchesAccentsInEitherDirection() {
         let song = makeReChordTestSong("Beyoncé")
         XCTAssertTrue(song.rechordMatchesSearch("beyonce"))
