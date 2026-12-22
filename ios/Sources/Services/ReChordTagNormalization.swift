@@ -208,7 +208,7 @@ enum ReChordTagNormalization {
 
     static func cleanID3Genre(_ raw: String?, allowBareNumeric: Bool = true) -> String? {
         guard let text = raw?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !text.isEmpty, !text.caseInsensitiveCompare("<unknown>").isOrderedSame else { return nil }
+              !text.isEmpty, text.caseInsensitiveCompare("<unknown>") != .orderedSame else { return nil }
 
         if text.hasPrefix("((") {
             let escaped = String(text.dropFirst()).trimmingCharacters(in: .whitespacesAndNewlines)
