@@ -264,10 +264,48 @@ struct GroupBrowser: View {
     let songs: [Song]
 
     private var albumGroups: [AlbumGroup] {
-        let grouped = Dictionary(grouping: songs) { "\($0.effectiveAlbumArtist.lowercased())::\($0.album.lowercased())" }
-        return grouped.values.compactMap { group in
-            guard let first = group.first else { return nil }
-            return AlbumGroup(name: first.album, artist: first.effectiveAlbumArtist, songs: orderedTracks(group))
+        let identities = songs.map { song in
+            ReChordReleaseIdentityInput(
+                songID: song.id,
+                albumTitle: song.album,
+                albumRoot: song.sourcePath.isEmpty
+                    ? song.folder
+                    : URL(fileURLWithPath: song.sourcePath).deletingLastPathComponent().standardizedFileURL.path,
+                albumArtist: song.albumArtist.isEmpty ? nil : song.albumArtist
+            )
+        }
+        let releaseKeys = ReChordLocalReleaseIdentity.releaseKeys(for: identities)
+        let libraryProtected = Set(songs.compactMap { song -> String? in
+            let value = song.albumArtist.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !value.isEmpty,
+                  value != ReChordLocalAlbumCredit.variousArtists,
+                  value.contains(",") || value.contains("/"),
+                  !value.contains(";"),
+                  !value.localizedCaseInsensitiveContains("feat."),
+                  !value.localizedCaseInsensitiveContains("ft."),
+                  !value.localizedCaseInsensitiveContains("featuring") else { return nil }
+            return value
+        })
+        let grouped = Dictionary(grouping: songs.filter {
+            !$0.album.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }) { releaseKeys[$0.id] ?? "untagged" }
+
+        return grouped.compactMap { key, group in
+            guard key != "untagged", let first = group.first else { return nil }
+            let credit = ReChordLocalAlbumCredit.resolve(
+                group.map {
+                    ReChordLocalTrackCredit(
+                        artist: $0.artist,
+                        albumArtist: $0.albumArtist.isEmpty ? nil : $0.albumArtist
+                    )
+                },
+                libraryProtected: libraryProtected
+            )
+            return AlbumGroup(
+                name: first.album.trimmingCharacters(in: .whitespacesAndNewlines),
+                artist: credit,
+                songs: ReChordLocalGroupSongOrdering.sortedForAlbum(group)
+            )
         }.sorted {
             let albumOrder = $0.name.localizedStandardCompare($1.name)
             return albumOrder == .orderedSame
