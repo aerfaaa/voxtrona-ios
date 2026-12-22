@@ -314,6 +314,33 @@ struct GroupBrowser: View {
         }
     }
 
+    private var artistGroups: [AlbumGroup] {
+        let protectedNames = Set(songs.compactMap { song -> String? in
+            let value = song.albumArtist.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !value.isEmpty,
+                  value != ReChordLocalAlbumCredit.variousArtists,
+                  value.contains(",") || value.contains("/"),
+                  !value.contains(";"),
+                  !value.localizedCaseInsensitiveContains("feat."),
+                  !value.localizedCaseInsensitiveContains("ft."),
+                  !value.localizedCaseInsensitiveContains("featuring") else { return nil }
+            return value
+        })
+        var displayByKey: [String: String] = [:]
+        var buckets: [String: [Song]] = [:]
+        for song in songs {
+            for name in ReChordLocalArtistSplitter.split(song.artist, libraryProtected: protectedNames) {
+                let key = name.lowercased()
+                if displayByKey[key] == nil { displayByKey[key] = name }
+                buckets[key, default: []].append(song)
+            }
+        }
+        return buckets.map { key, tracks in
+            AlbumGroup(name: displayByKey[key] ?? key, artist: "",
+                       songs: tracks.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending })
+        }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
     private func orderedTracks(_ tracks: [Song]) -> [Song] {
         tracks.sorted {
             let leftDisc = $0.discNumber > 0 ? $0.discNumber : 1
@@ -351,6 +378,21 @@ struct GroupBrowser: View {
                             }
                         }
                         .padding(.vertical, 3)
+                    }
+                }
+            } else if kind == "Artists" {
+                List(artistGroups) { artist in
+                    NavigationLink {
+                        List(artist.songs) { SongRow(song: $0, songs: artist.songs) }
+                            .navigationTitle(artist.name)
+                    } label: {
+                        VStack(alignment: .leading) {
+                            Text(artist.name)
+                            HStack(spacing: 4) {
+                                Text(artist.songs.count, format: .number)
+                                Text("tracks")
+                            }.font(.caption).foregroundStyle(.secondary)
+                        }
                     }
                 }
             } else {
