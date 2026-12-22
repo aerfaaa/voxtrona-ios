@@ -733,3 +733,66 @@ enum ReChordLocalGroupSongOrdering {
         }
     }
 }
+
+
+/// Inputs to ReChord's HiBy-style compilation/release identity grouping.
+/// albumRoot must be the normalized containing directory (disc subfolders
+/// collapsed by the caller); song IDs preserve per-row identity.
+struct ReChordReleaseIdentityInput: Equatable {
+    let songID: UUID
+    let albumTitle: String?
+    let albumRoot: String
+    let albumArtist: String?
+}
+
+enum ReChordLocalReleaseIdentity {
+    /// Port of LocalGroups.releaseKeysFor. Albums sharing a title and root stay
+    /// together unless that bucket contains multiple explicit non-Various
+    /// album-artist tags, in which case each explicit artist gets its own key.
+    static func releaseKeys(
+        for tracks: [ReChordReleaseIdentityInput]
+    ) -> [UUID: String] {
+        var explicitArtistsByFolderAlbum: [String: Set<String>] = [:]
+
+        func normalizedTitle(_ raw: String?) -> String? {
+            guard let value = raw?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !value.isEmpty else { return nil }
+            return value.lowercased(with: Locale(identifier: "en_US_POSIX"))
+        }
+
+        func normalizedExplicitArtist(_ raw: String?) -> String? {
+            guard let value = ReChordLocalAlbumCredit.normalize(raw),
+                  value != ReChordLocalAlbumCredit.variousArtists else { return nil }
+            return value.lowercased(with: Locale(identifier: "en_US_POSIX"))
+        }
+
+        func folderAlbumKey(_ title: String, _ root: String) -> String {
+            "\(title.count):\(title)|\(root)"
+        }
+
+        for track in tracks {
+            guard let title = normalizedTitle(track.albumTitle),
+                  let artist = normalizedExplicitArtist(track.albumArtist) else { continue }
+            explicitArtistsByFolderAlbum[folderAlbumKey(title, track.albumRoot), default: []]
+                .insert(artist)
+        }
+
+        var result: [UUID: String] = [:]
+        for track in tracks {
+            guard let title = normalizedTitle(track.albumTitle) else {
+                result[track.songID] = "untagged"
+                continue
+            }
+            let root = track.albumRoot
+            let bucket = folderAlbumKey(title, root)
+            let needsArtistSplit = (explicitArtistsByFolderAlbum[bucket]?.count ?? 0) > 1
+            let discriminator = needsArtistSplit
+                ? normalizedExplicitArtist(track.albumArtist) ?? ""
+                : ""
+            result[track.songID] = [title, discriminator, root]
+                .map { "\($0.count):\($0)" }
+                .joined()
+        }
+        return result
+    }
+}
