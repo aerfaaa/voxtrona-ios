@@ -198,7 +198,7 @@ enum ReChordTagNormalization {
     ]
 
     static func parseYear(_ raw: String?) -> Int? {
-        guard let raw, let regex = try? NSRegularExpression(pattern: #"\\b(1\\d{3}|2\\d{3})\\b"#) else { return nil }
+        guard let raw, let regex = try? NSRegularExpression(pattern: #"\b(1\d{3}|2\d{3})\b"#) else { return nil }
         let range = NSRange(raw.startIndex..., in: raw)
         guard let match = regex.firstMatch(in: raw, range: range),
               let yearRange = Range(match.range(at: 1), in: raw),
@@ -221,7 +221,7 @@ enum ReChordTagNormalization {
             if let code = Int(text) { return id3v1GenreName(code) ?? text }
         }
 
-        let pattern = #"^\\((\\d+|RX|CR)\\)(?:\\((?:\\d+|RX|CR)\\))*\\s*"#
+        let pattern = #"^\((\d+|RX|CR)\)(?:\((?:\d+|RX|CR)\))*\s*"#
         guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]),
               let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
               match.range.location == 0,
