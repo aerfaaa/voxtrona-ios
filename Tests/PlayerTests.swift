@@ -1119,4 +1119,75 @@ final class PlayerTests: XCTestCase {
         XCTAssertFalse(ReChordTagNormalization.isHiResAudio(extension: "mp3", sampleRateHz: 96000, bitsPerSample: 24))
     }
 
+    func testReChordTransitionPlannerIncomingCueLimit() {
+        XCTAssertEqual(ReChordTransitionPlannerSupport.latestIncomingCue(length: 120), 30)
+        XCTAssertEqual(ReChordTransitionPlannerSupport.latestIncomingCue(length: 0), .infinity)
+        XCTAssertEqual(ReChordTransitionPlannerSupport.latestIncomingCue(length: -1), .infinity)
+        XCTAssertEqual(ReChordTransitionPlannerSupport.latestIncomingCue(length: .infinity), .infinity)
+    }
+
+    func testReChordTransitionPlannerMixInPointSnapsToNearbyDownbeat() {
+        let analysis = ReChordTrackAnalysis(
+            bpm: 120,
+            beatInterval: 0.5,
+            downbeats: [4.0, 8.0, 12.0],
+            mixInTime: 9.0,
+            mixInCandidates: [
+                ReChordMixCandidate(time: 8.8, score: 0.9, type: "main_drop")
+            ]
+        )
+        XCTAssertEqual(
+            ReChordTransitionPlannerSupport.incomingMixInPoint(analysis: analysis),
+            8.0
+        )
+        XCTAssertNil(
+            ReChordTransitionPlannerSupport.incomingMixInPoint(analysis: analysis, latest: 8.5)
+        )
+    }
+
+    func testReChordTransitionPlannerMixInPointUsesStoredTimeAndTempoFallback() {
+        let analysis = ReChordTrackAnalysis(
+            bpm: 100,
+            beatInterval: 0,
+            downbeats: [10.0],
+            mixInTime: 10.2
+        )
+        XCTAssertEqual(
+            ReChordTransitionPlannerSupport.incomingMixInPoint(analysis: analysis),
+            10.0
+        )
+
+        let withoutNearbyDownbeat = ReChordTrackAnalysis(mixInTime: 12.0)
+        XCTAssertEqual(
+            ReChordTransitionPlannerSupport.incomingMixInPoint(analysis: withoutNearbyDownbeat),
+            12.0
+        )
+        XCTAssertNil(
+            ReChordTransitionPlannerSupport.incomingMixInPoint(analysis: ReChordTrackAnalysis())
+        )
+    }
+
+    func testReChordTransitionPlannerIncomingStartPointFallbackOrder() {
+        let audible = ReChordTrackAnalysis(
+            audibleStartTime: 2.0,
+            pickupTime: 3.0,
+            firstBeat: 4.0
+        )
+        XCTAssertEqual(ReChordTransitionPlannerSupport.incomingStartPoint(audible), 2.0)
+
+        let pickup = ReChordTrackAnalysis(
+            audibleStartTime: -1,
+            pickupTime: 3.0,
+            firstBeat: 4.0
+        )
+        XCTAssertEqual(ReChordTransitionPlannerSupport.incomingStartPoint(pickup), 3.0)
+
+        let firstBeat = ReChordTrackAnalysis(firstBeat: 4.0)
+        XCTAssertEqual(ReChordTransitionPlannerSupport.incomingStartPoint(firstBeat), 4.0)
+        XCTAssertEqual(
+            ReChordTransitionPlannerSupport.incomingStartPoint(ReChordTrackAnalysis()),
+            0
+        )
+    }
+
 }
