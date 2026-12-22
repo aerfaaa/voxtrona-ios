@@ -837,7 +837,10 @@ enum ReChordLocalHubCounts {
         // Without it, atomic comma-band names such as "Tyler, The Creator" are
         // split into separate credits and can be merged with an unrelated "Tyler".
         let libraryProtected = Set(songs.compactMap { song -> String? in
-            guard let value = ReChordLocalAlbumCredit.normalize(song.albumArtist.isEmpty ? song.artist : song.albumArtist),
+            // Kotlin learns protected names from explicit ALBUMARTIST tags only;
+            // a missing tag must not turn a track's artist string into an atomic name.
+            guard let raw = song.albumArtist,
+                  let value = ReChordLocalAlbumCredit.normalize(raw),
                   value != ReChordLocalAlbumCredit.variousArtists,
                   (value.contains(",") || value.contains("/")),
                   !value.contains(";"),
