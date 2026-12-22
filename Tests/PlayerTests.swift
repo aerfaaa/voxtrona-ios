@@ -1377,4 +1377,74 @@ final class PlayerTests: XCTestCase {
     }
 
 
+
+    private func makeReChordTestSong(
+        _ title: String,
+        artist: String = "Artist",
+        album: String = "Album",
+        filename: String? = nil,
+        track: Int = 0,
+        disc: Int = 0,
+        albumArtist: String = ""
+    ) -> Song {
+        Song(
+            title: title, artist: artist, album: album, genre: "",
+            filename: filename ?? title + ".mp3", storedName: UUID().uuidString,
+            folder: "", digest: UUID().uuidString, duration: 180,
+            bytes: 1, artwork: nil, albumArtist: albumArtist,
+            trackNumber: track, discNumber: disc
+        )
+    }
+
+    func testReChordSearchMatchesAccentsInEitherDirection() {
+        let song = makeReChordTestSong("Beyoncé")
+        XCTAssertTrue(song.rechordMatchesSearch("beyonce"))
+        XCTAssertTrue(song.rechordMatchesSearch("Beyoncé"))
+        XCTAssertTrue(song.rechordMatchesSearch("BEYONCÉ"))
+        XCTAssertFalse(song.rechordMatchesSearch("adele"))
+        XCTAssertFalse(song.rechordMatchesSearch("   "))
+    }
+
+    func testReChordSearchChecksAlbumCreditAndFilename() {
+        let song = makeReChordTestSong(
+            "Untitled", artist: "Unknown", album: "Night Drive",
+            filename: "01 - Midnight.mp3", albumArtist: "The Weeknd"
+        )
+        XCTAssertTrue(song.rechordMatchesSearch("night drive"))
+        XCTAssertTrue(song.rechordMatchesSearch("weeknd"))
+        XCTAssertTrue(song.rechordMatchesSearch("midnight"))
+        XCTAssertFalse(song.rechordMatchesSearch("week"))
+    }
+
+    func testReChordAlbumOrderingUsesDiscTrackFilenameAndTitle() {
+        let discTwo = makeReChordTestSong("Second disc first", filename: "02.mp3", track: 1, disc: 2)
+        let trackTwo = makeReChordTestSong("Track ten", filename: "10.mp3", track: 10, disc: 1)
+        let trackOne = makeReChordTestSong("Track two", filename: "2.mp3", track: 2, disc: 1)
+        let untagged = makeReChordTestSong("No tags", filename: "01.mp3")
+        let sorted = ReChordLocalGroupSongOrdering.sortedForAlbum([untagged, discTwo, trackTwo, trackOne])
+        XCTAssertEqual(sorted.map(\.title), ["Track two", "Track ten", "Second disc first", "No tags"])
+    }
+
+    func testReChordAlbumOrderingFallsBackToNaturalFilenameAndIsStableForTies() {
+        let ten = makeReChordTestSong("Ten", filename: "10.mp3")
+        let two = makeReChordTestSong("Two", filename: "2.mp3")
+        let sameA = makeReChordTestSong("Same", filename: "03.mp3")
+        let sameB = makeReChordTestSong("Same", filename: "03.mp3")
+        let sorted = ReChordLocalGroupSongOrdering.sortedForAlbum([ten, sameA, two, sameB])
+        XCTAssertEqual(sorted.map(\.title), ["Two", "Same", "Same", "Ten"])
+        XCTAssertEqual(sorted[1].id, sameA.id)
+        XCTAssertEqual(sorted[2].id, sameB.id)
+    }
+
+    func testReChordUseTrackTagsRequiresOneAlbumAndAtLeastOneTrackNumber() {
+        let first = makeReChordTestSong("One", album: "  Album ", track: 1)
+        let second = makeReChordTestSong("Two", album: "album")
+        XCTAssertTrue(ReChordLocalGroupSongOrdering.useTrackTags([first, second]))
+        XCTAssertFalse(ReChordLocalGroupSongOrdering.useTrackTags([first]))
+        let otherAlbum = makeReChordTestSong("Other", album: "Different", track: 2)
+        XCTAssertFalse(ReChordLocalGroupSongOrdering.useTrackTags([first, otherAlbum]))
+        XCTAssertFalse(ReChordLocalGroupSongOrdering.useTrackTags([]))
+    }
+
+
 }
