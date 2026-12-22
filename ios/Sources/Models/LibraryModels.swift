@@ -5,6 +5,7 @@ import SwiftData
     @Attribute(.unique) var id: UUID
     var title: String
     var artist: String
+    /// Raw ALBUMARTIST tag; empty means no explicit tag was present.
     var albumArtist: String = ""
     var album: String
     var genre: String
@@ -14,6 +15,8 @@ import SwiftData
     var filename: String
     var storedName: String
     var folder: String
+    /// Original picked-file path; playback uses the app-owned stored copy.
+    var sourcePath: String = ""
     var digest: String
     var duration: Double
     var bytes: Int64
@@ -24,11 +27,11 @@ import SwiftData
 
     init(title: String, artist: String, album: String, genre: String, filename: String, storedName: String,
          folder: String, digest: String, duration: Double, bytes: Int64, artwork: Data?,
-         albumArtist: String = "", releaseYear: Int = 0, trackNumber: Int = 0, discNumber: Int = 0) {
+         albumArtist: String = "", releaseYear: Int = 0, trackNumber: Int = 0, discNumber: Int = 0, sourcePath: String = "") {
         id = UUID()
         self.title = title
         self.artist = artist
-        self.albumArtist = albumArtist.isEmpty ? artist : albumArtist
+        self.albumArtist = albumArtist
         self.album = album
         self.genre = genre
         self.releaseYear = releaseYear
@@ -37,6 +40,7 @@ import SwiftData
         self.filename = filename
         self.storedName = storedName
         self.folder = folder
+        self.sourcePath = sourcePath
         self.digest = digest
         self.duration = duration
         self.bytes = bytes
