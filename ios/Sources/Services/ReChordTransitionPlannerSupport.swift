@@ -8,6 +8,115 @@
 
 import Foundation
 
+
+/// Crossfade mode selected by the listener.
+enum ReChordCrossfadeMode {
+    case standard
+    case smart
+}
+
+struct ReChordTransitionTrackInfo: Equatable {
+    let id: String
+    let durationMilliseconds: Int64
+    var title: String = ""
+    var artist: String = ""
+    var album: String = ""
+    var albumID: String = ""
+}
+
+enum ReChordTransitionStyle {
+    case equalPower
+    case gapless
+    case djBlend
+    case djFilter
+}
+
+enum ReChordFilterTransitionVariant {
+    case sweep
+    case bassHandoff
+    case echoRide
+}
+
+enum ReChordWsolaPlanResult: Equatable {
+    case refused(reason: String)
+    case planned(
+        tier: ReChordTransitionTier,
+        beatConfidence: Double,
+        mixOutType: String,
+        vocalClash: Bool,
+        transitionStart: Double,
+        transitionEnd: Double,
+        overlapSeconds: Double,
+        beats: Int,
+        fadeBeats: Int,
+        handoffFraction: Double,
+        bedPosition: Double,
+        bassSwapFraction: Double,
+        filterSweep: Double,
+        outgoingBPM: Double,
+        incomingBPM: Double,
+        stretchRatio: Double,
+        incomingCueTime: Double,
+        incomingDropTime: Double,
+        incomingHandoffTime: Double,
+        incomingResumeTime: Double
+    )
+}
+
+/// The planner's output in outgoing-track timeline seconds.
+struct ReChordTransitionPlan: Equatable {
+    static let handoffFraction = 0.5
+    static let bedPosition = 0.5
+    static let echoRepeats = 5
+
+    var shouldStart = false
+    var markerVisible = false
+    var blocked = false
+    var reason = ""
+    var transitionStart = 0.0
+    var transitionEnd = 0.0
+    var fadeSeconds = 0.0
+    var transitionStyle = ReChordTransitionStyle.equalPower
+    var incomingCueTime = 0.0
+    var incomingHandoffTime = 0.0
+    var incomingPlaybackRate = 1.0
+    var outgoingPlaybackRate = 1.0
+    var handoffStartSeconds = 0.0
+    var handoffDuration = 0.0
+    var pickupSeconds = 0.0
+    var transitionBeats = 0
+    var bassSwap = false
+    var handoffFraction = ReChordTransitionPlan.handoffFraction
+    var bedPosition = ReChordTransitionPlan.bedPosition
+    var bassSwapFraction = 0.7
+    var filterSweep = 0.0
+    var filterVariant = ReChordFilterTransitionVariant.sweep
+    var vocalOverlap = 0.0
+    var outgoingBPM = 0.0
+    var incomingBPM = 0.0
+    var beatSeconds = 0.0
+    var phaseLock = false
+    var echoSeconds = 0.0
+    var policyReasons: [String] = []
+
+    var fadeMilliseconds: Int64 {
+        Int64((fadeSeconds * 1_000).rounded(.toNearestOrAwayFromZero))
+    }
+
+    static func blocked(
+        reason: String,
+        transitionStart: Double = 0,
+        transitionEnd: Double = 0
+    ) -> ReChordTransitionPlan {
+        ReChordTransitionPlan(
+            blocked: true,
+            reason: reason,
+            transitionStart: transitionStart,
+            transitionEnd: transitionEnd
+        )
+    }
+}
+
 /// Pure timing helpers shared by ReChord's transition planners.
 enum ReChordTransitionPlannerSupport {
     /// The deepest an incoming song may be cued, as a fraction of its duration.
