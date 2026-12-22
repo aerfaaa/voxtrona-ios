@@ -78,6 +78,63 @@ enum ReChordTransitionPlannerSupport {
             .first(where: { $0.isFinite && $0 >= 0 }) ?? 0
     }
 
+
+    /// ReChord's general incoming cue selection, including intro, phrase and
+    /// downbeat fallbacks when ranked mix-in candidates are unavailable.
+    static func incomingCuePoint(
+        analysis: ReChordTrackAnalysis,
+        latest: Double = .infinity
+    ) -> Double {
+        if let candidate = ReChordTransitionPolicy.rankMixInCandidates(analysis)
+            .first(where: { $0.time <= latest }) {
+            return candidate.time
+        }
+
+        let interval = analysis.beatInterval.isFinite && analysis.beatInterval > 0
+            ? analysis.beatInterval
+            : (analysis.bpm.isFinite && analysis.bpm > 0 ? 60.0 / analysis.bpm : 0)
+        func within(_ time: Double) -> Double {
+            if time <= latest { return time }
+            return nearestAtOrBefore(analysis.downbeats, target: latest) ?? latest
+        }
+
+        if analysis.mixInTime.isFinite && analysis.mixInTime > 0 {
+            let snapped = nearestTimedValue(
+                analysis.downbeats, target: analysis.mixInTime,
+                tolerance: max(0.5, interval * 2), minimum: 0
+            ) ?? analysis.mixInTime
+            return within(snapped)
+        }
+
+        let intro = analysis.introEndTime.isFinite && analysis.introEndTime != 0
+            ? analysis.introEndTime : nil
+        let audibleOrPickup = analysis.audibleStartTime ?? analysis.pickupTime
+        let audibleOrPickupValue = audibleOrPickup.flatMap {
+            $0.isFinite && $0 != 0 ? $0 : nil
+        }
+        let firstBeat = analysis.firstBeat.isFinite && analysis.firstBeat != 0
+            ? analysis.firstBeat : nil
+        let pickup = max(0, intro ?? audibleOrPickupValue ?? firstBeat ?? 0)
+        let duration = analysis.duration.isFinite && analysis.duration != 0
+            ? analysis.duration : 300
+
+        if pickup > 0 && pickup < duration - 10,
+           let nextDownbeat = analysis.downbeats.first(where: { $0 >= pickup }) {
+            return within(nextDownbeat)
+        }
+        if analysis.phraseBoundaries.count > 1, analysis.phraseBoundaries[1] > 4 {
+            return within(analysis.phraseBoundaries[1])
+        }
+        if analysis.downbeats.count >= 8 {
+            return within(analysis.downbeats[min(8, analysis.downbeats.count - 1)])
+        }
+        return within(pickup)
+    }
+
+    private static func nearestAtOrBefore(_ values: [Double], target: Double) -> Double? {
+        values.filter { $0.isFinite && $0 >= 0 && $0 <= target }.max()
+    }
+
     /// Aligns a proposed outgoing transition start to a nearby phrase boundary,
     /// falling back to a downbeat and finally the unmodified target.
     static func alignedTransitionStart(
