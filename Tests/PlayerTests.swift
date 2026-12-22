@@ -1395,6 +1395,26 @@ final class PlayerTests: XCTestCase {
         )
     }
 
+    func testLocalSongKeepsMissingAlbumArtistTagDistinctFromArtistCredit() {
+        let song = makeReChordTestSong("Track", artist: "Artist Without Album Tag")
+        XCTAssertEqual(song.albumArtist, "")
+        XCTAssertEqual(song.effectiveAlbumArtist, "Artist Without Album Tag")
+
+        let tagged = makeReChordTestSong("Track", artist: "Track Artist", albumArtist: "Album Artist")
+        XCTAssertEqual(tagged.albumArtist, "Album Artist")
+        XCTAssertEqual(tagged.effectiveAlbumArtist, "Album Artist")
+    }
+
+    func testLocalSongRetainsOriginalPickedFilePathSeparatelyFromStoredCopy() {
+        let source = "/Volumes/Music/Albums/Record/01 Track.flac"
+        let song = Song(title: "Track", artist: "Artist", album: "Record", genre: "",
+                        filename: "01 Track.flac", storedName: "stored.flac",
+                        folder: "Record", digest: "hash", duration: 10, bytes: 1,
+                        artwork: nil, sourcePath: source)
+        XCTAssertEqual(song.sourcePath, source)
+        XCTAssertEqual(song.url.lastPathComponent, "stored.flac")
+    }
+
     func testReChordSearchMatchesAccentsInEitherDirection() {
         let song = makeReChordTestSong("Beyoncé")
         XCTAssertTrue(song.rechordMatchesSearch("beyonce"))
