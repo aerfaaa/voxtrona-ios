@@ -39,6 +39,8 @@ This ledger tracks translation of the original ReChord implementation, not featu
 | `shared/src/commonMain/kotlin/com/music/bitchord/playback/smart/AutomixAnalysisSource.kt` | Pin analysis to canonical YouTube Opus rendition | `ios/Sources/Services/ReChordAnalysisSupport.swift` | URI/cache-key rules translated; parity tests added; latest CI verification pending |
 
 | `shared/src/commonMain/kotlin/com/music/bitchord/playback/smart/LoopMix.kt` | Beat-locked loop selection, lyric/vocal cleanliness checks, beat clock and deck position mapping | `ios/Sources/Services/ReChordLoopMix.swift` | Planner, loop scoring, lyrics spans, mask coverage and clock translated; parity tests added; latest CI verification pending. Upstream AGPL-3.0-or-later notice preserved |
+| `app/src/main/java/com/music/bitchord/data/AudioFileFormats.kt` | Shared audio, playlist, remote-audio and direct-file extension classification; lossless codec labels | `ios/Sources/Services/ReChordAudioFileFormats.swift` | Extension sets and codec-aware rules translated; parity tests added; CI verification pending |
+| `app/src/main/java/com/music/bitchord/data/FastAudioTagReader.kt` (normalization helpers) | ID3 genre cleanup, year/track parsing, ReplayGain validation and Hi-Res classification | `ios/Sources/Services/ReChordTagNormalization.swift` | Pure normalization rules and ID3v1 genre table translated; tests added; binary FLAC/MP3/MP4/DSF/DFF/etc. readers remain unported |
 ## Completion criteria
 
 A row can move to **Translated and verified** only when:
