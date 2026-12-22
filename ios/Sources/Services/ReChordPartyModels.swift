@@ -281,3 +281,13 @@ extension ReChordAPIError {
         message = try c.decodeOrDefault(String.self, forKey: .message, default: "")
     }
 }
+
+private extension KeyedDecodingContainer {
+    func decodeOrDefault<T: Decodable>(
+        _ type: T.Type,
+        forKey key: Key,
+        default defaultValue: T
+    ) throws -> T {
+        try decodeIfPresent(type, forKey: key) ?? defaultValue
+    }
+}
