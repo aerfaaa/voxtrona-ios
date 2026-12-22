@@ -1447,4 +1447,39 @@ final class PlayerTests: XCTestCase {
     }
 
 
+
+    func testReChordReleaseIdentityKeepsSingleAlbumArtistAndVariousTogether() {
+        let a = UUID(), b = UUID(), c = UUID()
+        let keys = ReChordLocalReleaseIdentity.releaseKeys(for: [
+            ReChordReleaseIdentityInput(songID: a, albumTitle: "Greatest Hits", albumRoot: "/Music/Compilations", albumArtist: "Queen"),
+            ReChordReleaseIdentityInput(songID: b, albumTitle: " greatest hits ", albumRoot: "/Music/Compilations", albumArtist: nil),
+            ReChordReleaseIdentityInput(songID: c, albumTitle: "Greatest Hits", albumRoot: "/Music/Compilations", albumArtist: "Various Artists")
+        ])
+        XCTAssertEqual(keys[a], keys[b])
+        XCTAssertEqual(keys[b], keys[c])
+    }
+
+    func testReChordReleaseIdentitySplitsOnlyWhenMultipleExplicitArtistsExist() {
+        let queen = UUID(), bonJovi = UUID(), unknown = UUID()
+        let keys = ReChordLocalReleaseIdentity.releaseKeys(for: [
+            ReChordReleaseIdentityInput(songID: queen, albumTitle: "Greatest Hits", albumRoot: "/Music/Mix", albumArtist: "Queen"),
+            ReChordReleaseIdentityInput(songID: bonJovi, albumTitle: "Greatest Hits", albumRoot: "/Music/Mix", albumArtist: "Bon Jovi"),
+            ReChordReleaseIdentityInput(songID: unknown, albumTitle: "Greatest Hits", albumRoot: "/Music/Mix", albumArtist: nil)
+        ])
+        XCTAssertNotEqual(keys[queen], keys[bonJovi])
+        XCTAssertEqual(keys[unknown], keys[bonJovi])
+    }
+
+    func testReChordReleaseIdentitySeparatesDifferentRootsAndUntaggedAlbums() {
+        let first = UUID(), second = UUID(), untagged = UUID()
+        let keys = ReChordLocalReleaseIdentity.releaseKeys(for: [
+            ReChordReleaseIdentityInput(songID: first, albumTitle: "Album", albumRoot: "/Music/A", albumArtist: "Artist"),
+            ReChordReleaseIdentityInput(songID: second, albumTitle: "Album", albumRoot: "/Music/B", albumArtist: "Artist"),
+            ReChordReleaseIdentityInput(songID: untagged, albumTitle: " ", albumRoot: "/Music/A", albumArtist: nil)
+        ])
+        XCTAssertNotEqual(keys[first], keys[second])
+        XCTAssertEqual(keys[untagged], "untagged")
+    }
+
+
 }
