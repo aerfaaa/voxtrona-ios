@@ -767,7 +767,7 @@ enum ReChordLocalReleaseIdentity {
         }
 
         func folderAlbumKey(_ title: String, _ root: String) -> String {
-            "\(title.count):\(title)|\(root)"
+            "\(title.utf16.count):\(title)|\(root)"
         }
 
         for track in tracks {
@@ -790,7 +790,7 @@ enum ReChordLocalReleaseIdentity {
                 ? normalizedExplicitArtist(track.albumArtist) ?? ""
                 : ""
             result[track.songID] = [title, discriminator, root]
-                .map { "\($0.count):\($0)" }
+                .map { "\($0.utf16.count):\($0)" }
                 .joined()
         }
         return result
