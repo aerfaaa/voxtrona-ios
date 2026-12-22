@@ -323,12 +323,13 @@ enum ReChordLocalArtistSplitter {
     private static let placeholderEnd: Character = "\u{E001}"
 
     /// Port of LocalArtistSplitter.protectedNamesFromLibrary.
-    /// Song.effectiveAlbumArtist is the Swift model equivalent of localAlbumArtist.
+    /// Only explicit ALBUMARTIST tags may teach the splitter atomic artist names.
+    /// A missing tag must not be replaced by the track artist here.
     static func protectedNamesFromLibrary(_ songs: [Song]) -> Set<String> {
         guard !songs.isEmpty else { return [] }
         var result = Set<String>()
         for song in songs {
-            guard let raw = normalizeAlbumArtist(song.effectiveAlbumArtist) else { continue }
+            guard let raw = normalizeAlbumArtist(song.albumArtist) else { continue }
             if raw.compare("Various Artists", options: [.caseInsensitive]) == .orderedSame {
                 continue
             }
