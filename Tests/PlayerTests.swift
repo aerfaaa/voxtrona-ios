@@ -1209,4 +1209,74 @@ final class PlayerTests: XCTestCase {
         XCTAssertFalse(ReChordTransitionPlannerSupport.isSpokenOrLive(title: "Song", album: "Alive"))
     }
 
+
+    func testReChordTransitionPlannerAlignsOutgoingStartToPhraseThenDownbeat() {
+        let analysis = ReChordTrackAnalysis(
+            beatInterval: 0.5,
+            downbeats: [8.0, 12.0],
+            phraseBoundaries: [7.0, 11.0]
+        )
+        XCTAssertEqual(
+            ReChordTransitionPlannerSupport.alignedTransitionStart(
+                analysis: analysis, target: 8.2, end: 20, preferEarlier: false, minimum: 0
+            ),
+            7.0
+        )
+        XCTAssertEqual(
+            ReChordTransitionPlannerSupport.alignedTransitionStart(
+                analysis: analysis, target: 8.2, end: 20, preferEarlier: true, minimum: 0
+            ),
+            7.0
+        )
+    }
+
+    func testReChordTransitionPlannerAlbumIdentityAndTempoOctaves() {
+        XCTAssertTrue(ReChordTransitionPlannerSupport.sameAlbum(
+            leftAlbumID: "release-1", leftAlbum: "Album", leftArtist: "Artist",
+            rightAlbumID: "release-1", rightAlbum: "Different", rightArtist: "Other"
+        ))
+        XCTAssertTrue(ReChordTransitionPlannerSupport.sameAlbum(
+            leftAlbumID: "", leftAlbum: "Album", leftArtist: "Artist",
+            rightAlbumID: "", rightAlbum: "Album", rightArtist: "Artist"
+        ))
+        XCTAssertFalse(ReChordTransitionPlannerSupport.sameAlbum(
+            leftAlbumID: "", leftAlbum: "Album", leftArtist: "Artist A",
+            rightAlbumID: "", rightAlbum: "Album", rightArtist: "Artist B"
+        ))
+        XCTAssertEqual(
+            ReChordTransitionPlannerSupport.normalizedTempoRatio(currentBPM: 120, nextBPM: 240),
+            1, accuracy: 0.0001
+        )
+        XCTAssertEqual(
+            ReChordTransitionPlannerSupport.normalizedTempoRatio(currentBPM: 100, nextBPM: 75),
+            0.75, accuracy: 0.0001
+        )
+        XCTAssertEqual(
+            ReChordTransitionPlannerSupport.normalizedTempoRatio(currentBPM: 0, nextBPM: 75),
+            1, accuracy: 0.0001
+        )
+    }
+
+    func testReChordTransitionPlannerUnmixablePairRequiresTempoAndConflict() {
+        let slow = ReChordTrackAnalysis(bpm: 60, key: "C major", keyConfidence: 0.9)
+        let fastClashing = ReChordTrackAnalysis(bpm: 180, key: "F♯ major", keyConfidence: 0.9)
+        XCTAssertTrue(ReChordTransitionPlannerSupport.isUnmixablePair(
+            outgoing: slow, incoming: fastClashing
+        ))
+
+        let sameKey = ReChordTrackAnalysis(bpm: 180, key: "C major", keyConfidence: 0.9)
+        XCTAssertFalse(ReChordTransitionPlannerSupport.isUnmixablePair(
+            outgoing: slow, incoming: sameKey
+        ))
+        let noTempo = ReChordTrackAnalysis(key: "C major", keyConfidence: 0.9)
+        XCTAssertFalse(ReChordTransitionPlannerSupport.isUnmixablePair(
+            outgoing: noTempo, incoming: fastClashing
+        ))
+        let uncertainKey = ReChordTrackAnalysis(bpm: 180, key: "F♯ major", keyConfidence: 0.1)
+        XCTAssertFalse(ReChordTransitionPlannerSupport.isUnmixablePair(
+            outgoing: slow, incoming: uncertainKey
+        ))
+    }
+
+
 }
