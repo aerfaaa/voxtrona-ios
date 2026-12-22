@@ -288,6 +288,9 @@ private extension KeyedDecodingContainer {
         forKey key: Key,
         default defaultValue: T
     ) throws -> T {
-        try decodeIfPresent(type, forKey: key) ?? defaultValue
+        if contains(key) {
+            return try decode(type, forKey: key)
+        }
+        return defaultValue
     }
 }
