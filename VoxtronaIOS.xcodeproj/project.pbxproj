@@ -294,6 +294,16 @@
 			"isa" = "PBXBuildFile";
 			"fileRef" = "A40000000000000000000001";
 		};
+		"A50000000000000000000001" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "ios/Sources/Services/ReChordTransitionPlannerSupport.swift";
+			"sourceTree" = "SOURCE_ROOT";
+		};
+		"A50000000000000000000002" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "A50000000000000000000001";
+		};
 		"6EE11DEF86C37D544EA801FE" = {
 			"isa" = "PBXSourcesBuildPhase";
 			"buildActionMask" = 2147483647;
@@ -334,6 +344,7 @@
 				"A10000000000000000000021",
 				"A30000000000000000000002",
 				"A40000000000000000000002",
+				"A50000000000000000000002",
 			);
 			"runOnlyForDeploymentPostprocessing" = 0;
 		};
