@@ -260,8 +260,8 @@ enum ReChordTagNormalization {
 
     static func parseTrackOrDisc(_ raw: String?) -> Int? {
         guard let raw else { return nil }
-        let head = raw.split(separator: "/", maxSplits: 1, omittingEmptySubsequences: false).first?
-            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let head = String(raw.split(separator: "/", maxSplits: 1, omittingEmptySubsequences: false).first ?? "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
         guard let value = Int(head), (1...999).contains(value) else { return nil }
         return value
     }
