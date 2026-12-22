@@ -826,7 +826,7 @@ final class PlayerTests: XCTestCase {
 
         let track = try JSONDecoder().decode(
             ReChordPartyTrack.self,
-            from: Data("{\\"videoId\\":\\"track\\"}".utf8)
+            from: Data(#"{"videoId":"track"}"#.utf8)
         )
         XCTAssertEqual(track.title, "")
         XCTAssertEqual(track.artist, "")
@@ -840,7 +840,7 @@ final class PlayerTests: XCTestCase {
         // non-nullable field remains malformed wire data.
         XCTAssertThrowsError(try JSONDecoder().decode(
             ReChordPartySnapshot.self,
-            from: Data("{\\"maxMembers\\":null}".utf8)
+            from: Data(#"{"maxMembers":null}"#.utf8)
         ))
     }
 
