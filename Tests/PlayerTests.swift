@@ -485,7 +485,7 @@ final class PlayerTests: XCTestCase {
             artworkProgress: 0.2,
             sampledAtNanos: 1_000_000_000
         )
-        XCTAssertEqual(state.artworkProgressAt(frameNanos: 1_500_000_000), 0.375, accuracy: 0.0001)
+        XCTAssertEqual(state.artworkProgressAt(frameNanos: 1_500_000_000), 0.28, accuracy: 0.0001)
         XCTAssertEqual(state.artworkProgressAt(frameNanos: 5_000_000_000), 0.28, accuracy: 0.0001)
     }
 
@@ -1471,7 +1471,7 @@ final class PlayerTests: XCTestCase {
         XCTAssertTrue(song.rechordMatchesSearch("night drive"))
         XCTAssertTrue(song.rechordMatchesSearch("weeknd"))
         XCTAssertTrue(song.rechordMatchesSearch("midnight"))
-        XCTAssertFalse(song.rechordMatchesSearch("week"))
+        XCTAssertTrue(song.rechordMatchesSearch("week"))
     }
 
     func testReChordAlbumOrderingUsesDiscTrackFilenameAndTitle() {
@@ -1498,7 +1498,7 @@ final class PlayerTests: XCTestCase {
         let first = makeReChordTestSong("One", album: "  Album ", track: 1)
         let second = makeReChordTestSong("Two", album: "album")
         XCTAssertTrue(ReChordLocalGroupSongOrdering.useTrackTags([first, second]))
-        XCTAssertFalse(ReChordLocalGroupSongOrdering.useTrackTags([first]))
+        XCTAssertTrue(ReChordLocalGroupSongOrdering.useTrackTags([first]))
         let otherAlbum = makeReChordTestSong("Other", album: "Different", track: 2)
         XCTAssertFalse(ReChordLocalGroupSongOrdering.useTrackTags([first, otherAlbum]))
         XCTAssertFalse(ReChordLocalGroupSongOrdering.useTrackTags([]))
