@@ -1516,6 +1516,17 @@ final class PlayerTests: XCTestCase {
         XCTAssertEqual(counts.albumArtists, 1)
     }
 
+    func testReChordLocalHubCountsPreserveExplicitAtomicAlbumArtistNames() {
+        let songs = [
+            ReChordLocalHubCountInput(songID: UUID(), albumTitle: "First Album", albumRoot: "/Music/A", artist: "Tyler, The Creator", albumArtist: "Tyler, The Creator"),
+            ReChordLocalHubCountInput(songID: UUID(), albumTitle: "First Album", albumRoot: "/Music/A", artist: "Tyler, The Creator, Kali Uchis", albumArtist: nil),
+            ReChordLocalHubCountInput(songID: UUID(), albumTitle: "Second Album", albumRoot: "/Music/B", artist: "Tyler", albumArtist: nil)
+        ]
+        let counts = ReChordLocalHubCounts.counts(for: songs)
+        XCTAssertEqual(counts.albums, 2)
+        XCTAssertEqual(counts.albumArtists, 2)
+    }
+
     func testReChordLocalHubCountsEmptyLibrary() {
         let counts = ReChordLocalHubCounts.counts(for: [])
         XCTAssertEqual(counts.albums, 0)
