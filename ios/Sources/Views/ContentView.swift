@@ -341,6 +341,27 @@ struct GroupBrowser: View {
         }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
+    private var folderGroups: [AlbumGroup] {
+        var buckets: [String: [Song]] = [:]
+        for song in songs where !song.sourcePath.isEmpty {
+            let directory = URL(fileURLWithPath: song.sourcePath)
+                .deletingLastPathComponent().standardizedFileURL.path
+            buckets[directory, default: []].append(song)
+        }
+        return buckets.map { path, tracks in
+            let directory = URL(fileURLWithPath: path)
+            let title = directory.lastPathComponent.isEmpty ? path : directory.lastPathComponent
+            let parent = directory.deletingLastPathComponent().path
+            return AlbumGroup(name: title, artist: parent,
+                              songs: tracks.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending })
+        }.sorted {
+            let titleOrder = $0.name.localizedStandardCompare($1.name)
+            return titleOrder == .orderedSame
+                ? $0.artist.localizedStandardCompare($1.artist) == .orderedAscending
+                : titleOrder == .orderedAscending
+        }
+    }
+
     private func orderedTracks(_ tracks: [Song]) -> [Song] {
         tracks.sorted {
             let leftDisc = $0.discNumber > 0 ? $0.discNumber : 1
@@ -392,6 +413,18 @@ struct GroupBrowser: View {
                                 Text(artist.songs.count, format: .number)
                                 Text("tracks")
                             }.font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            } else if kind == "Folders" {
+                List(folderGroups) { folder in
+                    NavigationLink {
+                        List(folder.songs) { SongRow(song: $0, songs: folder.songs) }
+                            .navigationTitle(folder.name)
+                    } label: {
+                        VStack(alignment: .leading) {
+                            Text(folder.name)
+                            Text(folder.artist).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                         }
                     }
                 }
