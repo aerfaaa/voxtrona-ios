@@ -1085,4 +1085,38 @@ final class PlayerTests: XCTestCase {
         XCTAssertFalse(ReChordAudioFileFormats.directFileURIExtensions.contains("mp3"))
     }
 
+
+    func testReChordTagNormalizationYearsAndTrackNumbers() {
+        XCTAssertEqual(ReChordTagNormalization.parseYear("Recorded 2024-06-12"), 2024)
+        XCTAssertEqual(ReChordTagNormalization.parseYear("1999 remaster"), 1999)
+        XCTAssertNil(ReChordTagNormalization.parseYear("29999"))
+        XCTAssertNil(ReChordTagNormalization.parseYear("year unknown"))
+        XCTAssertEqual(ReChordTagNormalization.parseTrackOrDisc("03/12"), 3)
+        XCTAssertEqual(ReChordTagNormalization.parseTrackOrDisc("1000/1000"), nil)
+        XCTAssertEqual(ReChordTagNormalization.parseTrackOrDisc(" 7 "), 7)
+    }
+
+    func testReChordTagNormalizationID3Genres() {
+        XCTAssertEqual(ReChordTagNormalization.cleanID3Genre("17"), "Rock")
+        XCTAssertEqual(ReChordTagNormalization.cleanID3Genre("RX"), "Remix")
+        XCTAssertEqual(ReChordTagNormalization.cleanID3Genre("CR"), "Cover")
+        XCTAssertEqual(ReChordTagNormalization.cleanID3Genre("(17)"), "Rock")
+        XCTAssertEqual(ReChordTagNormalization.cleanID3Genre("(17)Alt Rock"), "Alt Rock")
+        XCTAssertEqual(ReChordTagNormalization.cleanID3Genre("(RX)"), "Remix")
+        XCTAssertEqual(ReChordTagNormalization.cleanID3Genre("((17)"), "(17)")
+        XCTAssertNil(ReChordTagNormalization.cleanID3Genre("<unknown>"))
+        XCTAssertEqual(ReChordTagNormalization.cleanID3Genre("17", allowBareNumeric: false), "17")
+    }
+
+    func testReChordTagNormalizationReplayGainAndHiRes() {
+        XCTAssertEqual(ReChordTagNormalization.parseReplayGainDB("-7,25 dB"), -7.25)
+        XCTAssertNil(ReChordTagNormalization.parseReplayGainDB("90 dB"))
+        XCTAssertNil(ReChordTagNormalization.parseReplayGainDB("nan"))
+        XCTAssertEqual(ReChordTagNormalization.parseReplayGainPeak("0.98"), 0.98)
+        XCTAssertNil(ReChordTagNormalization.parseReplayGainPeak("0"))
+        XCTAssertTrue(ReChordTagNormalization.isHiResAudio(extension: "dsf", sampleRateHz: nil, bitsPerSample: nil))
+        XCTAssertTrue(ReChordTagNormalization.isHiResAudio(extension: "flac", sampleRateHz: 44100, bitsPerSample: 24))
+        XCTAssertFalse(ReChordTagNormalization.isHiResAudio(extension: "mp3", sampleRateHz: 96000, bitsPerSample: 24))
+    }
+
 }
