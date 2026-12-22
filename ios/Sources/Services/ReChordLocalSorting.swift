@@ -631,3 +631,105 @@ enum ReChordLocalAlbumCredit {
         return displayByKey[bestKey] ?? ""
     }
 }
+
+
+// MARK: - ReChord LocalGroups search and album-order source port
+
+/// Accent-insensitive search term, constructed once and reused across rows.
+/// Mirrors LocalGroups.kt's fast plain-text check before the Unicode fold.
+struct ReChordSearchTerm {
+    private let plain: String
+    private let folded: String
+    private let termNeedsFold: Bool
+
+    init(_ raw: String) {
+        plain = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        folded = Self.foldAccents(plain)
+        termNeedsFold = plain.unicodeScalars.contains { $0.value > 127 }
+    }
+
+    func matches(_ field: String?) -> Bool {
+        guard let field, !field.isEmpty, !plain.isEmpty else { return false }
+        if field.range(of: plain, options: [.caseInsensitive]) != nil { return true }
+        let fieldNeedsFold = field.unicodeScalars.contains { $0.value > 127 }
+        guard termNeedsFold || fieldNeedsFold else { return false }
+        return Self.foldAccents(field).range(of: folded, options: [.caseInsensitive]) != nil
+    }
+
+    static func foldAccents(_ text: String) -> String {
+        text.folding(options: [.diacriticInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+    }
+}
+
+extension Song {
+    /// Matches the same metadata fields as ReChord. The current iOS Song model
+    /// stores the imported filename rather than Android's full localPath.
+    func rechordMatchesSearch(_ term: ReChordSearchTerm) -> Bool {
+        term.matches(title)
+            || term.matches(artist)
+            || term.matches(album)
+            || term.matches(albumArtist.isEmpty ? artist : albumArtist)
+            || term.matches(filename)
+    }
+
+    func rechordMatchesSearch(_ query: String) -> Bool {
+        rechordMatchesSearch(ReChordSearchTerm(query))
+    }
+}
+
+enum ReChordLocalGroupSongOrdering {
+    /// Release order: Disc -> Track -> natural filename -> title.
+    /// Rows with no track/disc tags sort after tagged rows. When no tags exist,
+    /// imported local files use natural filename order.
+    static func sortedForAlbum(_ songs: [Song]) -> [Song] {
+        guard !songs.isEmpty else { return songs }
+        let hasTrackTags = songs.contains { $0.trackNumber > 0 || $0.discNumber > 0 }
+        guard hasTrackTags else {
+            return songs.enumerated().sorted { lhs, rhs in
+                let filename = ReChordLocalAlphabet.compareNaturalIgnoreCase(
+                    lhs.element.filename, rhs.element.filename
+                )
+                if filename != 0 { return filename < 0 }
+                let title = ReChordLocalAlphabet.compareNaturalIgnoreCase(
+                    lhs.element.title, rhs.element.title
+                )
+                if title != 0 { return title < 0 }
+                return lhs.offset < rhs.offset
+            }.map(\.element)
+        }
+
+        return songs.enumerated().sorted { lhs, rhs in
+            let a = lhs.element
+            let b = rhs.element
+            let aUntagged = a.trackNumber <= 0 && a.discNumber <= 0
+            let bUntagged = b.trackNumber <= 0 && b.discNumber <= 0
+            if aUntagged != bUntagged { return !aUntagged }
+            let discA = a.discNumber > 0 ? a.discNumber : 1
+            let discB = b.discNumber > 0 ? b.discNumber : 1
+            if discA != discB { return discA < discB }
+            let trackA = a.trackNumber > 0 ? a.trackNumber : Int.max
+            let trackB = b.trackNumber > 0 ? b.trackNumber : Int.max
+            if trackA != trackB { return trackA < trackB }
+            let filename = ReChordLocalAlphabet.compareNaturalIgnoreCase(a.filename, b.filename)
+            if filename != 0 { return filename < 0 }
+            let title = ReChordLocalAlphabet.compareNaturalIgnoreCase(a.title, b.title)
+            if title != 0 { return title < 0 }
+            return lhs.offset < rhs.offset
+        }.map(\.element)
+    }
+
+    /// True only when every row belongs to one album and at least one row has
+    /// a positive track tag, matching ReChord's display-number decision.
+    static func useTrackTags(_ songs: [Song]) -> Bool {
+        guard let first = songs.first, songs.contains(where: { $0.trackNumber > 0 }) else {
+            return false
+        }
+        let album = first.album.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !album.isEmpty else { return false }
+        let key = album.lowercased(with: Locale(identifier: "en_US_POSIX"))
+        return songs.allSatisfy {
+            $0.album.trimmingCharacters(in: .whitespacesAndNewlines)
+                .lowercased(with: Locale(identifier: "en_US_POSIX")) == key
+        }
+    }
+}
