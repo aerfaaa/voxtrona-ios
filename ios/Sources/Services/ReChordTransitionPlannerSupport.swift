@@ -48,6 +48,24 @@ enum ReChordTransitionPlannerSupport {
         ).flatMap { $0 <= latest ? $0 : nil } ?? target
     }
 
+
+    /// Spoken-word tracks and explicitly labelled live recordings are never mixed.
+    /// The artist field is included for spoken-word detection, but deliberately
+    /// excluded from live detection (there is a band named "Live").
+    static func isSpokenOrLive(title: String, artist: String = "", album: String = "") -> Bool {
+        let spokenText = [title, artist, album]
+            .filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+            .joined(separator: " ")
+        let spokenPattern = #"\\b(podcast|episode|audiobook|concert)\\b"#
+        if spokenText.range(of: spokenPattern, options: [.regularExpression, .caseInsensitive]) != nil {
+            return true
+        }
+
+        let livePattern = #"[(\\[]\\s*(?:[^)\\]]*\\s)?live(?:\\s+(?:at|from|in|on|version|session|recording|performance|edit)\\b[^)\\]]*)?\\s*[)\\]]|[-–—]\\s*live(?:\\s+(?:at|from|in|on|version|session|recording|performance|edit)\\b.*)?\\s*$|^\\s*live\\s*(?::|\\s(?:at|from|in|on)\\b)"#
+        return title.range(of: livePattern, options: [.regularExpression, .caseInsensitive]) != nil
+            || album.range(of: livePattern, options: [.regularExpression, .caseInsensitive]) != nil
+    }
+
     /// The first audible point of the incoming recording.
     static func incomingAudibleStart(_ analysis: ReChordTrackAnalysis) -> Double {
         ReChordTransitionPolicy.audibleStartOf(analysis)
