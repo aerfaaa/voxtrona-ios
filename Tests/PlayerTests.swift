@@ -1303,8 +1303,8 @@ final class PlayerTests: XCTestCase {
     func testReChordTransitionPlannerGeneralIncomingCueUsesIntroAndDownbeatFallbacks() {
         let intro = ReChordTrackAnalysis(
             duration: 180,
-            introEndTime: 5,
-            downbeats: [4, 8, 12]
+            downbeats: [4, 8, 12],
+            introEndTime: 5
         )
         XCTAssertEqual(ReChordTransitionPlannerSupport.incomingCuePoint(analysis: intro), 8)
 
@@ -1321,8 +1321,8 @@ final class PlayerTests: XCTestCase {
     func testReChordTransitionPlannerGeneralIncomingCueClampsToLatestDownbeat() {
         let analysis = ReChordTrackAnalysis(
             duration: 180,
-            introEndTime: 20,
-            downbeats: [4, 8, 12, 16, 20, 24]
+            downbeats: [4, 8, 12, 16, 20, 24],
+            introEndTime: 20
         )
         XCTAssertEqual(
             ReChordTransitionPlannerSupport.incomingCuePoint(analysis: analysis, latest: 15),
