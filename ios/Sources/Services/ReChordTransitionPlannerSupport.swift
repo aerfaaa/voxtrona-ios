@@ -10,7 +10,7 @@ import Foundation
 
 
 /// Crossfade mode selected by the listener.
-enum ReChordCrossfadeMode {
+enum ReChordCrossfadeMode: Equatable {
     case standard
     case smart
 }
@@ -24,14 +24,14 @@ struct ReChordTransitionTrackInfo: Equatable {
     var albumID: String = ""
 }
 
-enum ReChordTransitionStyle {
+enum ReChordTransitionStyle: Equatable {
     case equalPower
     case gapless
     case djBlend
     case djFilter
 }
 
-enum ReChordFilterTransitionVariant {
+enum ReChordFilterTransitionVariant: Equatable {
     case sweep
     case bassHandoff
     case echoRide
