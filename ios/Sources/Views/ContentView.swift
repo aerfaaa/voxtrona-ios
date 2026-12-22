@@ -197,7 +197,7 @@ struct LibraryView: View {
             }
             if collection == "Songs" {
                 Section("Browse") {
-                    ForEach(["Albums", "Artists", "Genres", "Folders"], id: \.self) { kind in
+                    ForEach(["Albums", "Artists", "Album Artists", "Genres", "Folders"], id: \.self) { kind in
                         NavigationLink(kind) { GroupBrowser(kind: kind, songs: songs) }
                     }
                     NavigationLink("Playlists") { PlaylistsView() }
@@ -349,6 +349,80 @@ struct GroupBrowser: View {
         }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
+    /// ReChord's Album Artists tab: explicit album-artist tags win; tracks without
+    /// that tag inherit the resolved credit of their release, with standalone tracks
+    /// falling back to their track artist.
+    private var albumArtistGroups: [AlbumGroup] {
+        let identities = songs.map { song in
+            ReChordReleaseIdentityInput(
+                songID: song.id,
+                albumTitle: song.album,
+                albumRoot: song.sourcePath.isEmpty
+                    ? song.folder
+                    : URL(fileURLWithPath: song.sourcePath).deletingLastPathComponent().standardizedFileURL.path,
+                albumArtist: song.albumArtist.isEmpty ? nil : song.albumArtist
+            )
+        }
+        let releaseKeys = ReChordLocalReleaseIdentity.releaseKeys(for: identities)
+        let protectedNames = Set(songs.compactMap { song -> String? in
+            let value = song.albumArtist.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !value.isEmpty,
+                  value != ReChordLocalAlbumCredit.variousArtists,
+                  value.contains(",") || value.contains("/"),
+                  !value.contains(";"),
+                  !value.localizedCaseInsensitiveContains("feat."),
+                  !value.localizedCaseInsensitiveContains("ft."),
+                  !value.localizedCaseInsensitiveContains("featuring") else { return nil }
+            return value
+        })
+
+        var effectiveCreditBySong: [UUID: String] = [:]
+        let releases = Dictionary(grouping: songs.filter { !(releaseKeys[$0.id] ?? "untagged").isEmpty }) {
+            releaseKeys[$0.id] ?? "untagged"
+        }
+        for (key, tracks) in releases where key != "untagged" {
+            let resolved = ReChordLocalAlbumCredit.resolve(
+                tracks.map {
+                    ReChordLocalTrackCredit(
+                        artist: $0.artist,
+                        albumArtist: $0.albumArtist.isEmpty ? nil : $0.albumArtist
+                    )
+                },
+                libraryProtected: protectedNames
+            )
+            for track in tracks {
+                effectiveCreditBySong[track.id] = ReChordLocalAlbumCredit.normalize(track.albumArtist) ?? resolved
+            }
+        }
+
+        var displayByKey: [String: String] = [:]
+        var buckets: [String: [Song]] = [:]
+        for song in songs {
+            let credit = ReChordLocalAlbumCredit.normalize(song.albumArtist)
+                ?? effectiveCreditBySong[song.id]
+                ?? song.artist.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !credit.isEmpty else { continue }
+            let display = credit == ReChordLocalAlbumCredit.variousArtists
+                ? ReChordLocalAlbumCredit.variousArtists
+                : credit
+            let key = display.lowercased()
+            if displayByKey[key] == nil { displayByKey[key] = display }
+            buckets[key, default: []].append(song)
+        }
+
+        return buckets.map { key, tracks in
+            AlbumGroup(
+                name: displayByKey[key] ?? key,
+                artist: "",
+                songs: tracks.sorted {
+                    $0.title.localizedStandardCompare($1.title) == .orderedAscending
+                }
+            )
+        }.sorted {
+            $0.name.localizedStandardCompare($1.name) == .orderedAscending
+        }
+    }
+
     private var folderGroups: [AlbumGroup] {
         var buckets: [String: [Song]] = [:]
         for song in songs where !song.sourcePath.isEmpty {
@@ -411,6 +485,21 @@ struct GroupBrowser: View {
                 }
             } else if kind == "Artists" {
                 List(artistGroups) { artist in
+                    NavigationLink {
+                        List(artist.songs) { SongRow(song: $0, songs: artist.songs) }
+                            .navigationTitle(artist.name)
+                    } label: {
+                        VStack(alignment: .leading) {
+                            Text(artist.name)
+                            HStack(spacing: 4) {
+                                Text(artist.songs.count, format: .number)
+                                Text("tracks")
+                            }.font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            } else if kind == "Album Artists" {
+                List(albumArtistGroups) { artist in
                     NavigationLink {
                         List(artist.songs) { SongRow(song: $0, songs: artist.songs) }
                             .navigationTitle(artist.name)
