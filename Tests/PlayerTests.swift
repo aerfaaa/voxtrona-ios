@@ -1331,4 +1331,50 @@ final class PlayerTests: XCTestCase {
     }
 
 
+
+    func testReChordTransitionPlanModelDefaultsAndMillisecondConversion() {
+        var plan = ReChordTransitionPlan()
+        XCTAssertFalse(plan.shouldStart)
+        XCTAssertFalse(plan.markerVisible)
+        XCTAssertFalse(plan.blocked)
+        XCTAssertEqual(plan.transitionStyle, .equalPower)
+        XCTAssertEqual(plan.incomingPlaybackRate, 1)
+        XCTAssertEqual(plan.outgoingPlaybackRate, 1)
+        XCTAssertEqual(plan.handoffFraction, 0.5)
+        XCTAssertEqual(plan.bedPosition, 0.5)
+        XCTAssertEqual(plan.fadeMilliseconds, 0)
+
+        plan.fadeSeconds = 2.3456
+        XCTAssertEqual(plan.fadeMilliseconds, 2346)
+        plan.fadeSeconds = 2.3454
+        XCTAssertEqual(plan.fadeMilliseconds, 2345)
+    }
+
+    func testReChordTransitionPlanBlockedFactoryPreservesTiming() {
+        let plan = ReChordTransitionPlan.blocked(
+            reason: "spoken-or-live", transitionStart: 42, transitionEnd: 50
+        )
+        XCTAssertTrue(plan.blocked)
+        XCTAssertEqual(plan.reason, "spoken-or-live")
+        XCTAssertEqual(plan.transitionStart, 42)
+        XCTAssertEqual(plan.transitionEnd, 50)
+        XCTAssertFalse(plan.shouldStart)
+    }
+
+    func testReChordTransitionTrackInfoAndWsolaResultModels() {
+        let track = ReChordTransitionTrackInfo(
+            id: "track-1", durationMilliseconds: 180_000,
+            title: "Song", artist: "Artist", album: "Album", albumID: "release-1"
+        )
+        XCTAssertEqual(track.durationMilliseconds, 180_000)
+        XCTAssertEqual(track.albumID, "release-1")
+
+        let refused = ReChordWsolaPlanResult.refused(reason: "tempo")
+        XCTAssertEqual(refused, .refused(reason: "tempo"))
+        XCTAssertEqual(ReChordCrossfadeMode.smart, .smart)
+        XCTAssertEqual(ReChordTransitionStyle.djBlend, .djBlend)
+        XCTAssertEqual(ReChordFilterTransitionVariant.echoRide, .echoRide)
+    }
+
+
 }
