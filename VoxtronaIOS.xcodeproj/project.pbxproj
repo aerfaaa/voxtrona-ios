@@ -322,6 +322,7 @@
 				"A10000000000000000000019",
 				"A10000000000000000000020",
 				"A10000000000000000000021",
+				"A30000000000000000000002",
 			);
 			"runOnlyForDeploymentPostprocessing" = 0;
 		};
@@ -803,6 +804,7 @@
 				"A10000000000000000000028",
 				"A10000000000000000000029",
 				"A10000000000000000000030",
+				"A30000000000000000000001",
 			);
 			"sourceTree" = "<group>";
 		};
@@ -956,6 +958,16 @@
 		"A10000000000000000000021" = {
 			"isa" = "PBXBuildFile";
 			"fileRef" = "A10000000000000000000030";
+		};
+		"A30000000000000000000001" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "ios/Sources/Services/ReChordAudioFileFormats.swift";
+			"sourceTree" = "SOURCE_ROOT";
+		};
+		"A30000000000000000000002" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "A30000000000000000000001";
 		};
 	};
 	"rootObject" = "98F54143AB4E86B28C3AFEE0";
