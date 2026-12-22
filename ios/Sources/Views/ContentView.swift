@@ -170,15 +170,23 @@ struct LibraryView: View {
     @State private var choosingList = false
     private var ordered: [Song] {
         let filtered = songs.filter { collection != "Favourites" || $0.favourite }
-        return filtered.sorted {
-            func key(_ s: Song) -> String {
-                switch sort { case "Artist": return s.artist; case "Album": return s.album
-                case "Genre": return s.genre; case "Folder": return s.folder; default: return s.title }
-            }
-            let comparison = key($0).localizedStandardCompare(key($1))
-            if comparison == .orderedSame { return $0.title < $1.title }
-            return ascending ? comparison == .orderedAscending : comparison == .orderedDescending
+        let order: ReChordLocalSort
+        switch (sort, ascending) {
+        case ("Artist", true): order = .artistAscending
+        case ("Artist", false): order = .artistDescending
+        case ("Album", true): order = .albumAscending
+        case ("Album", false): order = .albumDescending
+        case ("Year", true): order = .yearAscending
+        case ("Year", false): order = .yearDescending
+        case ("Track", true): order = .trackNumberAscending
+        case ("Track", false): order = .trackNumberDescending
+        case ("Duration", true): order = .durationAscending
+        case ("Duration", false): order = .durationDescending
+        case ("File Size", true): order = .fileSizeAscending
+        case ("File Size", false): order = .fileSizeDescending
+        default: order = ascending ? .titleAscending : .titleDescending
         }
+        return ReChordLocalSorting.sorted(filtered, by: order)
     }
     var body: some View {
         List {
@@ -216,7 +224,7 @@ struct LibraryView: View {
             }
             Section {
                 Menu("Sort by \(sort)") {
-                    ForEach(["Title", "Artist", "Album", "Genre", "Folder"], id: \.self) { value in Button(value) { sort = value } }
+                    ForEach(["Title", "Artist", "Album", "Year", "Track", "Duration", "File Size"], id: \.self) { value in Button(value) { sort = value } }
                     Button(ascending ? "Descending" : "Ascending") { ascending.toggle() }
                 }
                 if selecting {
@@ -491,7 +499,7 @@ struct SearchView: View {
     @State private var query = ""
     private var results: [Song] {
         guard !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return [] }
-        return songs.filter { [$0.title, $0.artist, $0.album, $0.filename].contains { $0.localizedCaseInsensitiveContains(query) } }
+        return songs.filter { $0.rechordMatchesSearch(query) }
     }
     var body: some View {
         List {
