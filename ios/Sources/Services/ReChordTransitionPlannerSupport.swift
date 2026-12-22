@@ -77,4 +77,108 @@ enum ReChordTransitionPlannerSupport {
             .compactMap { $0 }
             .first(where: { $0.isFinite && $0 >= 0 }) ?? 0
     }
+
+    /// Aligns a proposed outgoing transition start to a nearby phrase boundary,
+    /// falling back to a downbeat and finally the unmodified target.
+    static func alignedTransitionStart(
+        analysis: ReChordTrackAnalysis,
+        target: Double,
+        end: Double,
+        preferEarlier: Bool,
+        minimum: Double
+    ) -> Double {
+        let interval = analysis.beatInterval.isFinite && analysis.beatInterval > 0
+            ? analysis.beatInterval
+            : (analysis.bpm.isFinite && analysis.bpm > 0 ? 60.0 / analysis.bpm : 0)
+        let phraseTolerance = max(1.0, interval * 4)
+        let downbeatTolerance = max(0.75, interval * 2)
+
+        let phrase = preferEarlier
+            ? timedValueNearOrBefore(analysis.phraseBoundaries, target: target,
+                                     tolerance: phraseTolerance, minimum: minimum)
+            : nearestTimedValue(analysis.phraseBoundaries, target: target,
+                                tolerance: phraseTolerance, minimum: minimum)
+        let downbeat = preferEarlier
+            ? timedValueNearOrBefore(analysis.downbeats, target: target,
+                                     tolerance: downbeatTolerance, minimum: minimum)
+            : nearestTimedValue(analysis.downbeats, target: target,
+                                tolerance: downbeatTolerance, minimum: minimum)
+        return ReChordTransitionPolicy.clamp(phrase ?? downbeat ?? target, min: minimum, max: end)
+    }
+
+    /// True only when both items identify the same album release.
+    static func sameAlbum(
+        leftAlbumID: String, leftAlbum: String, leftArtist: String,
+        rightAlbumID: String, rightAlbum: String, rightArtist: String
+    ) -> Bool {
+        if !leftAlbumID.isEmpty && leftAlbumID == rightAlbumID { return true }
+        return !leftAlbum.isEmpty && leftAlbum == rightAlbum && leftArtist == rightArtist
+    }
+
+    /// Folds the incoming tempo into the outgoing tempo's octave.
+    static func normalizedTempoRatio(currentBPM: Double, nextBPM: Double) -> Double {
+        guard currentBPM > 0, nextBPM > 0 else { return 1 }
+        var ratio = nextBPM / currentBPM
+        while ratio > 1.5 { ratio /= 2 }
+        while ratio < 0.67 { ratio *= 2 }
+        return ratio
+    }
+
+    /// Rejects beat-mixing when tempos cannot be stretched into range and
+    /// the pair also has a harmonic key clash or two strongly vocal tracks.
+    static func isUnmixablePair(
+        outgoing: ReChordTrackAnalysis,
+        incoming: ReChordTrackAnalysis
+    ) -> Bool {
+        let currentBPM = ReChordTransitionPolicy.orZero(outgoing.bpm)
+        let nextBPM = ReChordTransitionPolicy.orZero(incoming.bpm)
+        guard currentBPM > 0, nextBPM > 0 else { return false }
+        if ReChordTransitionPolicy.stretchReachable(outgoingBPM: currentBPM, incomingBPM: nextBPM) {
+            return false
+        }
+        let left = trustedKey(outgoing)
+        let right = trustedKey(incoming)
+        let keyClash = !left.isEmpty && !right.isEmpty && !harmonicallyCompatible(left, right)
+        let vocalConflict = outgoing.vocalProbability >= 0.62 && incoming.vocalProbability >= 0.62
+        return keyClash || vocalConflict
+    }
+
+    private static let keyIndices: [String: Int] = [
+        "C": 0, "C♯": 1, "D♭": 1, "D": 2, "D♯": 3, "E♭": 3,
+        "E": 4, "F": 5, "F♯": 6, "G♭": 6, "G": 7, "G♯": 8,
+        "A♭": 8, "A": 9, "A♯": 10, "B♭": 10, "B": 11
+    ]
+
+    private static func trustedKey(_ analysis: ReChordTrackAnalysis) -> String {
+        analysis.key.isEmpty || analysis.keyConfidence < 0.25 ? "" : analysis.key
+    }
+
+    private static func harmonicallyCompatible(_ left: String, _ right: String) -> Bool {
+        let leftParts = left.trimmingCharacters(in: .whitespacesAndNewlines).split(separator: " ")
+        let rightParts = right.trimmingCharacters(in: .whitespacesAndNewlines).split(separator: " ")
+        guard let leftIndex = leftParts.first.flatMap({ keyIndices[String($0)] }),
+              let rightIndex = rightParts.first.flatMap({ keyIndices[String($0)] }) else { return false }
+        let distance = min((leftIndex - rightIndex + 12) % 12, (rightIndex - leftIndex + 12) % 12)
+        if let leftMode = leftParts.dropFirst().first,
+           let rightMode = rightParts.dropFirst().first,
+           leftMode != rightMode {
+            return distance <= 1
+        }
+        return distance <= 2 || distance == 5
+    }
+
+    private static func nearestTimedValue(
+        _ values: [Double], target: Double, tolerance: Double, minimum: Double
+    ) -> Double? {
+        values.filter { $0.isFinite && $0 >= minimum && abs($0 - target) <= tolerance }
+            .min { abs($0 - target) < abs($1 - target) }
+    }
+
+    private static func timedValueNearOrBefore(
+        _ values: [Double], target: Double, tolerance: Double, minimum: Double
+    ) -> Double? {
+        values.filter { $0.isFinite && $0 >= minimum && $0 <= target && target - $0 <= tolerance }
+            .max()
+    }
+
 }
